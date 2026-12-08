@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -95,6 +96,29 @@ class PushService extends ChangeNotifier {
         importance: Importance.high,
       );
 
+  /// Incoming in-app calls. Must match CALL_CHANNEL in the backend's
+  /// call.service.ts. Uses the phone's ringtone; Android fixes a channel's sound
+  /// when the channel is first created, hence the versioned id.
+  static const AndroidNotificationChannel _callChannel =
+      AndroidNotificationChannel(
+        'habito_calls_v1',
+        'Incoming calls',
+        description:
+            'Rings when a resident, guard or society admin calls you in the app.',
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+        sound: UriAndroidNotificationSound(
+          'content://settings/system/ringtone',
+        ),
+      );
+
+  static const int _callNotificationId = 7301;
+
+  /// Set by CallService: takes incoming-call pushes (tap or foreground) and
+  /// returns true when it handled them.
+  bool Function(Map<String, dynamic> data)? callPushHandler;
+
   final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
 
@@ -157,6 +181,7 @@ class PushService extends ChangeNotifier {
         >();
     await android?.createNotificationChannel(_generalChannel);
     await android?.createNotificationChannel(_emergencyChannel);
+    await android?.createNotificationChannel(_callChannel);
     await android?.createNotificationChannel(_paymentChannel);
     await android?.createNotificationChannel(_chatChannel);
   }
@@ -188,6 +213,12 @@ class PushService extends ChangeNotifier {
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
     final data = message.data;
+    // An incoming call is shown by the call screen (which rings through
+    // showIncomingCallAlert), not as a plain notification.
+    if (data['kind'] == 'incoming_call') {
+      callPushHandler?.call(data);
+      return;
+    }
     final title =
         message.notification?.title ??
         (data['title'] as String?) ??
@@ -277,6 +308,55 @@ class PushService extends ChangeNotifier {
     _token = null;
   }
 
+  /// Rings (insistently, with the ringtone) for an incoming call until
+  /// [cancelIncomingCallAlert]; full-screen on a locked phone where allowed.
+  Future<void> showIncomingCallAlert({
+    required String callId,
+    required String title,
+    required String body,
+  }) async {
+    try {
+      final androidDetails = AndroidNotificationDetails(
+        _callChannel.id,
+        _callChannel.name,
+        channelDescription: _callChannel.description,
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.call,
+        fullScreenIntent: true,
+        ongoing: true,
+        autoCancel: false,
+        playSound: true,
+        sound: const UriAndroidNotificationSound(
+          'content://settings/system/ringtone',
+        ),
+        // FLAG_INSISTENT: repeat the sound until the notification is cancelled.
+        additionalFlags: Int32List.fromList(const <int>[4]),
+        timeoutAfter: 60000,
+        icon: '@mipmap/ic_launcher',
+      );
+      const darwinDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: true,
+      );
+      await _local.show(
+        _callNotificationId,
+        title,
+        body,
+        NotificationDetails(android: androidDetails, iOS: darwinDetails),
+        payload: _encode({'kind': 'incoming_call', 'callId': callId}),
+      );
+    } catch (e) {
+      debugPrint('Incoming call alert failed: $e');
+    }
+  }
+
+  Future<void> cancelIncomingCallAlert() async {
+    try {
+      await _local.cancel(_callNotificationId);
+    } catch (_) {}
+  }
+
   Future<void> _showLocal({
     required String title,
     required String body,
@@ -326,6 +406,8 @@ class PushService extends ChangeNotifier {
   }
 
   void _handleTap(Map<String, dynamic> data) {
+    final callHandler = callPushHandler;
+    if (callHandler != null && callHandler(data)) return;
     final router = _router;
     if (router == null) return;
     router(data);

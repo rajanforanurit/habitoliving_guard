@@ -49,9 +49,17 @@ class ApiClient {
 
   // ---------------------------------------------------------------- tokens
 
+  /// Told about every new access token (sign-in and each 15-minute refresh),
+  /// so the socket can re-handshake with a valid token.
+  void Function(String accessToken)? onAccessToken;
+
+  /// Rotates the token pair now; true when it worked.
+  Future<bool> refreshAccessToken() => _tryRefresh();
+
   Future<void> saveTokens(AuthTokens tokens) async {
     _accessToken = tokens.accessToken;
     _refreshToken = tokens.refreshToken;
+    onAccessToken?.call(tokens.accessToken);
     await _storage.write(key: _kAccessToken, value: tokens.accessToken);
     await _storage.write(key: _kRefreshToken, value: tokens.refreshToken);
   }

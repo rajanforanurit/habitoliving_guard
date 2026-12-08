@@ -104,6 +104,16 @@ class SocketService {
   /// Current connection state, for a status indicator.
   final ValueNotifier<bool> connected = ValueNotifier<bool>(false);
 
+  /// Called when the server rejects the handshake token (expired after 15
+  /// minutes, or revoked). AppServices refreshes the token and reconnects.
+  /// Without this, any reconnect after the first 15 minutes failed for good:
+  /// no call events, no call signaling, no live updates.
+  Future<void> Function()? onAuthError;
+
+  /// Newest access token; a reconnect uses it instead of the handshake one.
+  String? _latestToken;
+  DateTime? _lastAuthRecovery;
+
   /// Connects (or reconnects) with an access token.
   ///
   /// Calling this with a different token closes the old socket and opens a new
@@ -117,6 +127,7 @@ class SocketService {
 
     closeSocket();
     _token = accessToken;
+    _latestToken = accessToken;
 
     final socket = io.io(
       kSocketUrl,
@@ -141,6 +152,7 @@ class SocketService {
     });
 
     socket.onConnectError((err) {
+      _recoverAuth(err);
       connected.value = false;
       debugPrint('Socket connect error: $err');
     });
@@ -174,10 +186,42 @@ class SocketService {
   }
 
   /// Re-handshakes after a token refresh. Safe to call often.
+  /// Remembers a refreshed access token. A connected socket keeps running (the
+  /// server only checks the token at handshake); the next reconnect uses it.
   void refreshToken(String? accessToken) {
     if (accessToken == null || accessToken.isEmpty) return;
-    if (accessToken == _token && connected.value) return;
+    _latestToken = accessToken;
+    if (connected.value && _socket != null) return;
     connect(accessToken);
+  }
+
+  /// Opens a fresh socket with the newest token if it is down, e.g. when the
+  /// app comes back to the foreground or before a call.
+  void reconnectIfDown() {
+    if (connected.value) return;
+    final token = _latestToken ?? _token;
+    if (token == null || token.isEmpty) return;
+    _token = null;
+    connect(token);
+  }
+
+  void _recoverAuth(dynamic err) {
+    final text = '$err';
+    if (!text.contains('AUTH_')) return;
+    final latest = _latestToken;
+    if (latest != null && latest != _token) {
+      // A newer token exists: re-handshake with it (outside this callback).
+      Future<void>.delayed(Duration.zero, () => connect(latest));
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastAuthRecovery;
+    if (last != null && now.difference(last) < const Duration(seconds: 15)) {
+      return;
+    }
+    _lastAuthRecovery = now;
+    final recover = onAuthError;
+    if (recover != null) unawaited(recover());
   }
 
   /// Subscribes to an event. Returns a function that cancels the subscription.

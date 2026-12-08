@@ -89,3 +89,68 @@ class IceConfig {
   final List<Map<String, dynamic>> iceServers;
   final int ringSeconds;
 }
+
+/// GET /calls/active: my ringing or ongoing call.
+class ActiveCall {
+  const ActiveCall({
+    required this.call,
+    required this.isCaller,
+    required this.ringSecondsLeft,
+    required this.callerRole,
+  });
+
+  factory ActiveCall.fromJson(Map<String, dynamic> json) => ActiveCall(
+    call: CallRecord.fromJson(json),
+    isCaller: asBool(json['isCaller']),
+    ringSecondsLeft: asInt(json['ringSecondsLeft']),
+    callerRole: asString(json['callerRole']),
+  );
+
+  final CallRecord call;
+  final bool isCaller;
+  final int ringSecondsLeft;
+
+  /// `RESIDENT`, `GUARD` or `SOCIETY_ADMIN`.
+  final String callerRole;
+
+  String get status => call.status;
+}
+
+/// One WebRTC signal stored on the server (GET /calls/:id/signals).
+class CallSignal {
+  const CallSignal({required this.seq, required this.type, required this.data});
+
+  factory CallSignal.fromJson(Map<String, dynamic> json) => CallSignal(
+    seq: asInt(json['seq']),
+    type: asString(json['type']),
+    data: asMap(json['data']),
+  );
+
+  final int seq;
+
+  /// `offer`, `answer` or `candidate`.
+  final String type;
+  final Map<String, dynamic> data;
+}
+
+/// Call status plus the other person's signals since a sequence number.
+class CallSignalBatch {
+  const CallSignalBatch({
+    required this.status,
+    required this.signals,
+    this.endReason,
+  });
+
+  factory CallSignalBatch.fromJson(Map<String, dynamic> json) =>
+      CallSignalBatch(
+        status: asString(json['status'], fallback: 'RINGING').toUpperCase(),
+        endReason: asStringOrNull(json['endReason']),
+        signals: asMapList(
+          json['signals'],
+        ).map(CallSignal.fromJson).toList(growable: false),
+      );
+
+  final String status;
+  final String? endReason;
+  final List<CallSignal> signals;
+}

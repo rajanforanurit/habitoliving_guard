@@ -45,6 +45,32 @@ class CallsApi {
     return CallRecord.fromJson(reqMap(data, field: 'call'));
   }
 
+  /// My ringing or ongoing call, or null.
+  Future<ActiveCall?> activeCall() async {
+    final data = await _api.get('/calls/active');
+    final map = asMapOrNull(data);
+    if (map == null || map.isEmpty) return null;
+    return ActiveCall.fromJson(map);
+  }
+
+  /// Sends offer / answer / ICE candidates through the API (stored on the call
+  /// and pushed to the other phone), so they arrive even without a socket.
+  Future<void> sendCallSignals(
+    String id,
+    List<Map<String, dynamic>> signals,
+  ) async {
+    await _api.post('/calls/$id/signals', body: {'signals': signals});
+  }
+
+  /// Call status plus the other person's signals after [after].
+  Future<CallSignalBatch> callSignals(String id, {int after = 0}) async {
+    final data = await _api.get(
+      '/calls/$id/signals',
+      query: {'after': '$after'},
+    );
+    return CallSignalBatch.fromJson(reqMap(data, field: 'signals'));
+  }
+
   Future<void> acceptCall(String id) async => _api.post('/calls/$id/accept');
   Future<void> rejectCall(String id) async => _api.post('/calls/$id/reject');
   Future<void> cancelCall(String id) async => _api.post('/calls/$id/cancel');

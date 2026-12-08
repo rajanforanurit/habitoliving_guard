@@ -275,6 +275,79 @@ class MediaService {
     );
   }
 
+  /// File types accepted as post / notice attachments.
+  static const List<String> attachmentExtensions = [
+    'pdf',
+    'xls',
+    'xlsx',
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+    'heic',
+  ];
+
+  /// Per-file limit for attachments (backend MAX_UPLOAD_MB defaults to 10).
+  static const int attachmentMaxBytes = 10 * 1024 * 1024;
+
+  /// Picks one or more attachments (PDF, Excel, images) from the device.
+  Future<List<PickedFile>> attachments({int maxFiles = 10}) async {
+    FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: attachmentExtensions,
+        allowMultiple: true,
+        withData: true,
+      );
+    } on PlatformException catch (e) {
+      throw MediaException(_readPermissionMessage(e.message ?? e.code));
+    }
+    final picked = result?.files ?? const <PlatformFile>[];
+    final out = <PickedFile>[];
+    for (final file in picked.take(maxFiles)) {
+      final bytes =
+          file.bytes ??
+          (file.path == null ? null : await File(file.path!).readAsBytes());
+      if (bytes == null) {
+        throw MediaException('Could not read ${file.name}.');
+      }
+      if (bytes.length > attachmentMaxBytes) {
+        throw MediaException(
+          '${file.name} is too large '
+          '(${(bytes.length / 1024 / 1024).toStringAsFixed(1)} MB). '
+          'The limit is 10 MB per file.',
+        );
+      }
+      final name = file.name.isEmpty ? 'attachment' : file.name;
+      out.add(
+        PickedFile(
+          name: name,
+          bytes: bytes,
+          mimeType: _mimeForExtension(name),
+          sizeBytes: bytes.length,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Uploads one attachment and returns its file id.
+  Future<String> uploadAttachment(PickedFile file) async {
+    if (file.sizeBytes > attachmentMaxBytes) {
+      throw MediaException(
+        '${file.name} is too large. The limit is 10 MB per file.',
+      );
+    }
+    return _files.upload(
+      bytes: file.bytes,
+      fileName: file.name,
+      purpose: UploadPurpose.document.wire,
+      mimeType: file.mimeType,
+    );
+  }
+
   Future<PickedFile> _readImage(XFile shot) async {
     final bytes = await shot.readAsBytes();
     if (bytes.length > PickedFile.maxBytes) {
@@ -323,6 +396,11 @@ class MediaService {
       'webp' => 'image/webp',
       'gif' => 'image/gif',
       'heic' => 'image/heic',
+      'heif' => 'image/heif',
+      'bmp' => 'image/bmp',
+      'xls' => 'application/vnd.ms-excel',
+      'xlsx' =>
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'pdf' => 'application/pdf',
       _ => 'application/octet-stream',
     };

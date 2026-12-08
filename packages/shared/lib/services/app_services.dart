@@ -60,6 +60,11 @@ class AppServices {
   /// "notifications stopped arriving", which is hard to diagnose later.
   void attachSession() {
     session.update(auth.identity);
+    // Keep the socket's token fresh: the server checks it at every handshake.
+    api.onAccessToken = socket.refreshToken;
+    socket.onAuthError = () async {
+      if (await api.refreshAccessToken()) socket.connect(api.accessToken);
+    };
     socket.connect(api.accessToken);
   }
 
@@ -67,6 +72,8 @@ class AppServices {
   void detachSession() {
     calls.reset();
     session.clear();
+    api.onAccessToken = null;
+    socket.onAuthError = null;
     socket.disconnect();
   }
 

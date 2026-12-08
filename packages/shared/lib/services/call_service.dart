@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../models/json.dart';
 import '../models/calls.dart';
 import 'api/calls_api.dart';
+import 'push_service.dart';
 import 'socket_service.dart';
 
 /// Where a call is in its life.
@@ -28,21 +29,45 @@ enum CallPhase {
   ended,
 }
 
-/// In-app audio calling.
+/// A call could not go ahead; [message] is safe to show to the user.
+class CallFailure implements Exception {
+  const CallFailure(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// In-app audio calling between residents, guards and society admins.
 ///
-/// Architecture: the REST API (`/calls`) owns call state and authorisation,
-/// Socket.IO only relays WebRTC signaling (`call:signal`), and the audio itself
-/// travels peer-to-peer over WebRTC through the STUN/TURN servers the backend
-/// hands out. Socket.IO never carries audio.
+/// Architecture: the REST API (`/calls`) owns call state and authorisation
+/// (same society, allowed roles), Socket.IO relays WebRTC signaling
+/// (`call:signal`), and the audio travels peer-to-peer over WebRTC through the
+/// STUN/TURN servers the backend hands out (`/calls/ice-servers`). No SIM card
+/// and no phone number is involved.
 ///
-/// One call at a time per device. UI listens to this object (it is a
-/// [ChangeNotifier]); the incoming-call overlay and the call screen are both
-/// driven from [phase].
+/// Reliability:
+/// - An incoming call shows from the socket event, from the push (app in the
+///   background or closed) and from `GET /calls/active` whenever the socket
+///   (re)connects or the app resumes, so a missed event does not lose the call.
+/// - Signals (offer, answer, ICE candidates) are sent with a REST request and
+///   stored on the call. They arrive over the socket (`call:signal` with a
+///   `seq`) and are also polled from `GET /calls/:id/signals` every second
+///   while the call rings or connects, so a dead socket never stalls a call.
+///   The same poll notices "accepted", "declined" and "ended".
+/// - A call that cannot connect, or drops, is ended on the server too, so
+///   neither side stays "busy".
+///
+/// One call at a time per device. The UI listens to this object; the call
+/// screen is driven from [phase].
 class CallService extends ChangeNotifier {
   CallService(this._api, this._socket);
 
   final CallsApi _api;
   final SocketService _socket;
+
+  static const Duration _connectTimeout = Duration(seconds: 30);
+  static const Duration _dropGrace = Duration(seconds: 12);
 
   CallPhase _phase = CallPhase.idle;
   CallRecord? _call;
@@ -55,13 +80,36 @@ class CallService extends ChangeNotifier {
   DateTime? _connectedAt;
   Timer? _ringTimer;
   Timer? _resetTimer;
+  Timer? _connectTimer;
+  Timer? _graceTimer;
 
   RTCPeerConnection? _pc;
+  Future<void>? _peerReady;
   MediaStream? _local;
   final List<RTCIceCandidate> _pendingCandidates = [];
   bool _remoteDescriptionSet = false;
+  MediaStream? _remote;
+
+  // Outgoing signals, batched and sent with POST /calls/:id/signals.
+  final List<Map<String, dynamic>> _outQueue = [];
+  Timer? _flushTimer;
+  bool _flushing = false;
+  int _flushFailures = 0;
+
+  // Incoming signals: dedupe by seq (socket and poll both deliver them) and
+  // apply one at a time, in order.
+  final Set<int> _seenSeqs = <int>{};
+  int _afterSeq = 0;
+  Future<void> _signalChain = Future<void>.value();
+  Timer? _pollTimer;
+  int _pollTick = 0;
+  bool _polling = false;
+
   final List<void Function()> _subs = [];
+  VoidCallback? _connectionListener;
   bool _attached = false;
+  bool _accepting = false;
+  bool _syncing = false;
 
   CallPhase get phase => _phase;
   CallRecord? get call => _call;
@@ -74,8 +122,11 @@ class CallService extends ChangeNotifier {
   DateTime? get connectedAt => _connectedAt;
   bool get busy => _phase != CallPhase.idle && _phase != CallPhase.ended;
 
-  /// Subscribes to the call events. Safe to call repeatedly; the signed-in
-  /// shell calls it once.
+  /// True once the other person's audio track has arrived.
+  bool get hasRemoteAudio => _remote != null;
+
+  /// Subscribes to call events, push taps and socket reconnects. Safe to call
+  /// repeatedly; the signed-in shell calls it once.
   void attach() {
     if (_attached) return;
     _attached = true;
@@ -94,6 +145,18 @@ class CallService extends ChangeNotifier {
       ..add(_socket.on(Events.callEnded, (e) => _onFinished(e, 'Call ended')))
       ..add(_socket.on(Events.callMissed, (e) => _onFinished(e, 'No answer')))
       ..add(_socket.on(Events.callSignal, _onSignal));
+
+    void onConnection() {
+      _log('socket ${_socket.connected.value ? 'connected' : 'disconnected'}');
+      if (!_socket.connected.value) return;
+      unawaited(syncActive());
+      unawaited(_poll());
+    }
+
+    _socket.connected.addListener(onConnection);
+    _connectionListener = onConnection;
+    PushService.instance.callPushHandler = handlePush;
+    if (_socket.connected.value) unawaited(syncActive());
   }
 
   /// Called on sign-out: drop any call and stop listening.
@@ -102,9 +165,18 @@ class CallService extends ChangeNotifier {
       cancel();
     }
     _subs.clear();
+    final listener = _connectionListener;
+    if (listener != null) _socket.connected.removeListener(listener);
+    _connectionListener = null;
+    PushService.instance.callPushHandler = null;
     _attached = false;
-    _ringTimer?.cancel();
+    _cancelTimers();
     _resetTimer?.cancel();
+    final call = _call;
+    if (call != null && busy) {
+      unawaited(_api.endCall(call.id).catchError((_) {}));
+    }
+    _stopRinging();
     unawaited(_teardown());
     _phase = CallPhase.idle;
     _call = null;
@@ -113,22 +185,37 @@ class CallService extends ChangeNotifier {
 
   // ----------------------------------------------------------- outgoing
 
-  /// Rings [contact]. Throws the API's message when the call is refused
-  /// (outside the society, busy, ...).
+  /// Rings [contact]. Throws a [CallFailure] or the API's error when the call
+  /// cannot be placed (no microphone, outside the society, busy, ...).
   Future<void> start(CallContact contact) async {
-    if (busy) throw StateError('You are already on a call.');
+    if (busy) throw const CallFailure('You are already on a call.');
     _resetTimer?.cancel();
+    _endReason = null;
+    _socket.reconnectIfDown();
+    // Ask for the microphone before ringing anyone.
+    await _openMicrophone();
     _isCaller = true;
     _peerName = contact.name;
     _peerLabel = contact.label ?? contact.roleLabel;
-    _endReason = null;
+    _call = null;
+    _setPhase(CallPhase.outgoing);
     try {
       final record = await _api.startCall(contact.userId);
+      if (_phase != CallPhase.outgoing || _call != null) {
+        // Hung up while the request was in flight.
+        unawaited(_api.cancelCall(record.id).catchError((_) {}));
+        return;
+      }
       _call = record;
-      _setPhase(CallPhase.outgoing);
+      _log('calling ${contact.role} ${contact.userId}, call ${record.id}');
       _armRingTimeout();
-    } catch (_) {
-      _setPhase(CallPhase.idle);
+      _startPolling();
+      notifyListeners();
+    } catch (e) {
+      await _teardown();
+      _phase = CallPhase.idle;
+      _call = null;
+      notifyListeners();
       rethrow;
     }
   }
@@ -144,28 +231,118 @@ class CallService extends ChangeNotifier {
       unawaited(_api.rejectCall(callId).catchError((_) {}));
       return;
     }
+    _presentIncoming(
+      callId: callId,
+      callerId: asString(d['callerId']),
+      callerName: asStringOrNull(d['callerName']),
+      callerRole: asString(d['callerRole']),
+      callerLabel: asStringOrNull(d['callerLabel']),
+      ringSeconds: asInt(d['ringSeconds'], fallback: 45),
+    );
+  }
+
+  /// Handles a tapped or foreground push. Returns true when it was a call push.
+  bool handlePush(Map<String, dynamic> data) {
+    final kind = data['kind']?.toString();
+    if (kind != 'incoming_call') return false;
+    final callId = asStringOrNull(data['callId']);
+    if (callId == null || _call?.id == callId || busy) return true;
+    _presentIncoming(
+      callId: callId,
+      callerId: asString(data['callerId']),
+      callerName: asStringOrNull(data['callerName']),
+      callerRole: asString(data['callerRole']),
+      callerLabel: asStringOrNull(data['callerLabel']),
+      ringSeconds: asInt(data['ringSeconds'], fallback: 45),
+    );
+    // The push may be late: make sure it is still ringing.
+    unawaited(_confirmStillRinging(callId));
+    return true;
+  }
+
+  /// Picks up a call ringing for me whose socket event was missed (app was
+  /// closed, socket reconnecting). Called on reconnect and app resume.
+  Future<void> syncActive() async {
+    if (_syncing || busy || !_attached) return;
+    _syncing = true;
+    try {
+      final active = await _api.activeCall();
+      if (active == null || busy) return;
+      if (active.status == 'RINGING' &&
+          !active.isCaller &&
+          active.ringSecondsLeft > 2) {
+        _presentIncoming(
+          callId: active.call.id,
+          callerId: active.call.callerId,
+          callerName: active.call.callerName,
+          callerRole: active.callerRole,
+          callerLabel: active.call.callerLabel,
+          ringSeconds: active.ringSecondsLeft,
+        );
+      }
+    } catch (e) {
+      debugPrint('Call sync failed: $e');
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  void _presentIncoming({
+    required String callId,
+    required String callerId,
+    required String? callerName,
+    required String callerRole,
+    required String? callerLabel,
+    required int ringSeconds,
+  }) {
     _resetTimer?.cancel();
     _isCaller = false;
-    _peerName = asString(d['callerName'], fallback: 'Incoming call');
-    final role = asString(d['callerRole']);
-    final label = asStringOrNull(d['callerLabel']);
-    _peerLabel = switch (role) {
-      'RESIDENT' => label == null ? 'Resident' : 'Flat $label',
-      'GUARD' => label == null ? 'Security guard' : 'Security · $label',
-      'SOCIETY_ADMIN' => label ?? 'Society admin',
-      _ => label,
+    _peerName = (callerName == null || callerName.trim().isEmpty)
+        ? 'Incoming call'
+        : callerName;
+    _peerLabel = switch (callerRole) {
+      'RESIDENT' => callerLabel == null ? 'Resident' : 'Flat $callerLabel',
+      'GUARD' => callerLabel == null ? 'Security guard' : 'Security · $callerLabel',
+      'SOCIETY_ADMIN' => callerLabel ?? 'Society admin',
+      _ => callerLabel,
     };
     _endReason = null;
     _call = CallRecord(
       id: callId,
-      callerId: asString(d['callerId']),
+      callerId: callerId,
       calleeId: '',
       status: 'RINGING',
       callerName: _peerName,
-      callerLabel: label,
+      callerLabel: callerLabel,
     );
+    _log('incoming call $callId from $callerRole');
     _setPhase(CallPhase.incoming);
-    _armRingTimeout(seconds: asInt(d['ringSeconds'], fallback: 45));
+    _armRingTimeout(seconds: ringSeconds);
+    _startPolling();
+    unawaited(
+      PushService.instance.showIncomingCallAlert(
+        callId: callId,
+        title: _peerName!,
+        body: _peerLabel == null
+            ? 'Incoming Habito Living call'
+            : 'Incoming call · ${_peerLabel!}',
+      ),
+    );
+  }
+
+  Future<void> _confirmStillRinging(String callId) async {
+    try {
+      final latest = await _api.callStatus(callId);
+      if (_call?.id == callId &&
+          _phase == CallPhase.incoming &&
+          latest.status != 'RINGING') {
+        await _finish(
+          latest.status == 'MISSED' ? 'Missed call' : 'Call ended',
+        );
+      }
+    } catch (_) {
+      // Keep ringing; the socket events or the ring timeout will settle it.
+    }
   }
 
   void _onFinished(RealtimeEvent event, String message) {
@@ -177,59 +354,112 @@ class CallService extends ChangeNotifier {
 
   Future<void> accept() async {
     final call = _call;
-    if (call == null || _phase != CallPhase.incoming) return;
+    if (call == null || _phase != CallPhase.incoming || _accepting) return;
+    _accepting = true;
+    _stopRinging();
+    _socket.reconnectIfDown();
     try {
       final latest = await _api.callStatus(call.id);
       if (_call?.id != call.id || _phase != CallPhase.incoming) return;
       if (latest.status != 'RINGING') {
-        await _finish('Call is no longer ringing');
+        await _finish('This call is no longer available');
         return;
       }
+      await _openMicrophone();
       await _api.acceptCall(call.id);
+      _log('accepted call ${call.id}; waiting for the offer');
       _ringTimer?.cancel();
       _setPhase(CallPhase.connecting);
-      await _createPeer();
+      _armConnectTimeout();
+      await _ensurePeer();
+      unawaited(_poll());
     } catch (e) {
-      await _finish('Could not answer: $e', notifyServer: false);
+      await _finish(_describe(e, 'Could not answer the call'), notifyServer: true);
+    } finally {
+      _accepting = false;
     }
   }
 
   Future<void> reject() async {
     final call = _call;
     if (call == null) return;
+    _stopRinging();
     try {
       await _api.rejectCall(call.id);
     } catch (_) {}
-    await _finish('Call declined', notifyServer: false);
+    await _finish('Call declined');
   }
 
   // ------------------------------------------------------------- signaling
 
   Future<void> _onAccepted(RealtimeEvent e) async {
     final call = _call;
-    if (call == null || !_isCaller || e.data['callId'] != call.id) return;
+    if (call == null || e.data['callId'] != call.id) return;
+    if (!_isCaller) {
+      // Only the callee can accept, so this is another device of mine.
+      if (_phase == CallPhase.incoming && !_accepting) {
+        await _finish('Answered on another device');
+      }
+      return;
+    }
+    await _beginAsCaller();
+  }
+
+  /// The other person answered: create the connection and send the offer.
+  /// Reached from the socket event or from the poll, whichever comes first.
+  Future<void> _beginAsCaller() async {
+    if (!_isCaller || _phase != CallPhase.outgoing || _call == null) return;
+    _log('answered; creating offer');
     _ringTimer?.cancel();
     _setPhase(CallPhase.connecting);
+    _armConnectTimeout();
     try {
-      await _createPeer();
-      final offer = await _pc!.createOffer({'offerToReceiveAudio': 1});
-      await _pc!.setLocalDescription(offer);
+      await _ensurePeer();
+      final pc = _pc;
+      if (pc == null) return;
+      final offer = await pc.createOffer({'offerToReceiveAudio': 1});
+      await pc.setLocalDescription(offer);
       _sendSignal('offer', {'sdp': offer.sdp, 'type': offer.type});
     } catch (err) {
-      await _finish('Could not start audio: $err');
+      _log('offer failed: $err');
+      await _finish(_describe(err, 'Could not start audio'), notifyServer: true);
     }
   }
 
-  Future<void> _onSignal(RealtimeEvent e) async {
+  void _onSignal(RealtimeEvent e) {
     final call = _call;
     if (call == null || e.data['callId'] != call.id) return;
-    final type = asString(e.data['type']);
-    final data = asMap(e.data['data']);
+    _ingest(
+      asIntOrNull(e.data['seq']),
+      asString(e.data['type']),
+      asMap(e.data['data']),
+    );
+  }
+
+  /// Applies a signal once (socket and poll can both deliver it), in order.
+  void _ingest(int? seq, String type, Map<String, dynamic> data) {
+    if (seq != null) {
+      if (!_seenSeqs.add(seq)) return;
+      if (seq > _afterSeq) _afterSeq = seq;
+    }
+    final callId = _call?.id;
+    _signalChain = _signalChain
+        .then((_) async {
+          if (_call?.id != callId || !busy) return;
+          await _applySignal(type, data);
+        })
+        .catchError((Object err) => _log('signal failed: $err'));
+  }
+
+  Future<void> _applySignal(String type, Map<String, dynamic> data) async {
+    _log('received $type');
     try {
       switch (type) {
         case 'offer':
-          if (_pc == null) await _createPeer();
-          await _pc!.setRemoteDescription(
+          await _ensurePeer();
+          final offerPc = _pc;
+          if (offerPc == null) return;
+          await offerPc.setRemoteDescription(
             RTCSessionDescription(
               asString(data['sdp']),
               asString(data['type'], fallback: 'offer'),
@@ -237,11 +467,13 @@ class CallService extends ChangeNotifier {
           );
           _remoteDescriptionSet = true;
           await _flushCandidates();
-          final answer = await _pc!.createAnswer({'offerToReceiveAudio': 1});
-          await _pc!.setLocalDescription(answer);
+          final answer = await offerPc.createAnswer({'offerToReceiveAudio': 1});
+          await offerPc.setLocalDescription(answer);
           _sendSignal('answer', {'sdp': answer.sdp, 'type': answer.type});
         case 'answer':
-          await _pc?.setRemoteDescription(
+          final answerPc = _pc;
+          if (answerPc == null) return;
+          await answerPc.setRemoteDescription(
             RTCSessionDescription(
               asString(data['sdp']),
               asString(data['type'], fallback: 'answer'),
@@ -255,8 +487,9 @@ class CallService extends ChangeNotifier {
             asStringOrNull(data['sdpMid']),
             asIntOrNull(data['sdpMLineIndex']),
           );
-          if (_remoteDescriptionSet && _pc != null) {
-            await _pc!.addCandidate(c);
+          final candidatePc = _pc;
+          if (_remoteDescriptionSet && candidatePc != null) {
+            await candidatePc.addCandidate(c);
           } else {
             _pendingCandidates.add(c);
           }
@@ -267,39 +500,148 @@ class CallService extends ChangeNotifier {
   }
 
   void _sendSignal(String type, Map<String, dynamic> data) {
+    if (_call == null) return;
+    _outQueue.add(<String, dynamic>{'type': type, 'data': data});
+    // Offer / answer go at once; candidates are batched for a moment.
+    _flushTimer?.cancel();
+    _flushTimer = Timer(
+      type == 'candidate'
+          ? const Duration(milliseconds: 150)
+          : Duration.zero,
+      () => unawaited(_flushSignals()),
+    );
+  }
+
+  Future<void> _flushSignals() async {
     final call = _call;
-    if (call == null) return;
-    _socket.emit(Events.callSignal, {
-      'callId': call.id,
-      'type': type,
-      'data': data,
+    if (_flushing || call == null || _outQueue.isEmpty) return;
+    _flushing = true;
+    final batch = List<Map<String, dynamic>>.of(_outQueue.take(50));
+    try {
+      await _api.sendCallSignals(call.id, batch);
+      _outQueue.removeRange(0, batch.length);
+      _flushFailures = 0;
+      _log('sent ${batch.map((m) => m['type']).join(', ')}');
+    } catch (err) {
+      _flushFailures++;
+      _log('sending signals failed ($_flushFailures): $err');
+    } finally {
+      _flushing = false;
+    }
+    if (_call?.id != call.id || !busy) return;
+    if (_outQueue.isNotEmpty && _flushFailures < 15) {
+      _flushTimer?.cancel();
+      _flushTimer = Timer(
+        Duration(milliseconds: _flushFailures == 0 ? 0 : 1000),
+        () => unawaited(_flushSignals()),
+      );
+    }
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTick = 0;
+    _pollTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _pollTick++;
+      // Every second while ringing / connecting; every 4 s once connected,
+      // just to notice the other side hanging up if the socket is down.
+      if (_phase == CallPhase.connected && _pollTick % 4 != 0) return;
+      unawaited(_poll());
     });
+  }
+
+  Future<void> _poll() async {
+    final call = _call;
+    if (_polling || call == null || !busy) return;
+    _polling = true;
+    try {
+      final batch = await _api.callSignals(call.id, after: _afterSeq);
+      if (_call?.id != call.id || !busy) return;
+      switch (batch.status) {
+        case 'ACCEPTED':
+          if (_isCaller && _phase == CallPhase.outgoing) {
+            unawaited(_beginAsCaller());
+          } else if (!_isCaller && _phase == CallPhase.incoming && !_accepting) {
+            await _finish('Answered on another device');
+            return;
+          }
+        case 'REJECTED':
+          await _finish(_isCaller ? 'Call declined' : 'Call ended');
+          return;
+        case 'CANCELLED':
+          await _finish(_isCaller ? 'Call cancelled' : 'Missed call');
+          return;
+        case 'MISSED':
+          await _finish(_isCaller ? 'No answer' : 'Missed call');
+          return;
+        case 'ENDED':
+          await _finish('Call ended');
+          return;
+      }
+      for (final sig in batch.signals) {
+        _ingest(sig.seq, sig.type, sig.data);
+      }
+    } catch (err) {
+      _log('poll failed: $err');
+    } finally {
+      _polling = false;
+    }
   }
 
   Future<void> _flushCandidates() async {
     final pc = _pc;
     if (pc == null) return;
-    for (final c in List.of(_pendingCandidates)) {
-      await pc.addCandidate(c);
-    }
+    final pending = List.of(_pendingCandidates);
     _pendingCandidates.clear();
+    for (final c in pending) {
+      try {
+        await pc.addCandidate(c);
+      } catch (err) {
+        debugPrint('Adding ICE candidate failed: $err');
+      }
+    }
   }
 
   // ------------------------------------------------------------ media/peer
 
+  Future<void> _openMicrophone() async {
+    if (_local != null) return;
+    try {
+      _local = await navigator.mediaDevices.getUserMedia({
+        'audio': {
+          'echoCancellation': true,
+          'noiseSuppression': true,
+          'autoGainControl': true,
+        },
+        'video': false,
+      });
+    } catch (e) {
+      debugPrint('getUserMedia failed: $e');
+      throw const CallFailure(
+        'Allow microphone access for Habito Living in your phone settings to make and answer calls.',
+      );
+    }
+  }
+
+  /// Creates the peer connection once, even when an offer arrives while the
+  /// answer is still being set up.
+  Future<void> _ensurePeer() => _peerReady ??= _createPeer();
+
   Future<void> _createPeer() async {
-    if (_pc != null) return;
+    final callId = _call?.id;
+    await _openMicrophone();
     final ice = await _api.iceServers();
-    _local = await navigator.mediaDevices.getUserMedia({
-      'audio': {'echoCancellation': true, 'noiseSuppression': true},
-      'video': false,
-    });
+    _log('ICE servers: ${ice.iceServers.map((x) => x['urls']).join(' | ')}');
+    if (_call?.id != callId || !busy) return;
     final pc = await createPeerConnection({
       'iceServers': ice.iceServers,
       'sdpSemantics': 'unified-plan',
     });
-    for (final track in _local!.getAudioTracks()) {
-      await pc.addTrack(track, _local!);
+    final local = _local;
+    if (local != null) {
+      for (final track in local.getAudioTracks()) {
+        await pc.addTrack(track, local);
+      }
     }
     pc.onIceCandidate = (c) {
       if (c.candidate == null) return;
@@ -309,13 +651,41 @@ class CallService extends ChangeNotifier {
         'sdpMLineIndex': c.sdpMLineIndex,
       });
     };
+    pc.onTrack = (event) {
+      _log('remote ${event.track.kind} track received');
+      event.track.enabled = true;
+      if (event.streams.isNotEmpty) _remote = event.streams.first;
+    };
+    pc.onIceGatheringState = (state) => _log('ICE gathering: ${state.name}');
     pc.onConnectionState = (state) {
+      _log('connection: ${state.name}');
       switch (state) {
         case RTCPeerConnectionState.RTCPeerConnectionStateConnected:
-          _connectedAt ??= DateTime.now();
-          _setPhase(CallPhase.connected);
+          _markConnected();
+        case RTCPeerConnectionState.RTCPeerConnectionStateDisconnected:
+          _startDropGrace();
         case RTCPeerConnectionState.RTCPeerConnectionStateFailed:
-          unawaited(_finish('Connection lost'));
+          unawaited(
+            _finish(
+              _connectedAt == null
+                  ? 'Could not connect the call. Check your internet connection and try again.'
+                  : 'Call dropped: connection lost',
+              notifyServer: true,
+            ),
+          );
+        default:
+          break;
+      }
+    };
+    // Some Android builds only report ICE state reliably.
+    pc.onIceConnectionState = (state) {
+      _log('ICE: ${state.name}');
+      switch (state) {
+        case RTCIceConnectionState.RTCIceConnectionStateConnected:
+        case RTCIceConnectionState.RTCIceConnectionStateCompleted:
+          _markConnected();
+        case RTCIceConnectionState.RTCIceConnectionStateDisconnected:
+          _startDropGrace();
         default:
           break;
       }
@@ -323,8 +693,42 @@ class CallService extends ChangeNotifier {
     _pc = pc;
     _remoteDescriptionSet = false;
     // Earpiece by default, like a phone call.
-    await Helper.setSpeakerphoneOn(false);
+    try {
+      await Helper.setSpeakerphoneOn(false);
+    } catch (_) {}
     _speaker = false;
+  }
+
+  void _markConnected() {
+    _graceTimer?.cancel();
+    _connectTimer?.cancel();
+    if (_phase == CallPhase.connected) return;
+    if (_phase != CallPhase.connecting) return;
+    _connectedAt ??= DateTime.now();
+    _log('audio connected');
+    _setPhase(CallPhase.connected);
+  }
+
+  void _startDropGrace() {
+    if (_phase != CallPhase.connected) return;
+    _graceTimer?.cancel();
+    _graceTimer = Timer(_dropGrace, () {
+      unawaited(_finish('Call dropped: connection lost', notifyServer: true));
+    });
+  }
+
+  void _armConnectTimeout() {
+    _connectTimer?.cancel();
+    _connectTimer = Timer(_connectTimeout, () {
+      if (_phase == CallPhase.connecting) {
+        unawaited(
+          _finish(
+            'Could not connect the call. Check your internet connection and try again.',
+            notifyServer: true,
+          ),
+        );
+      }
+    });
   }
 
   Future<void> toggleMute() async {
@@ -337,7 +741,9 @@ class CallService extends ChangeNotifier {
 
   Future<void> toggleSpeaker() async {
     _speaker = !_speaker;
-    await Helper.setSpeakerphoneOn(_speaker);
+    try {
+      await Helper.setSpeakerphoneOn(_speaker);
+    } catch (_) {}
     notifyListeners();
   }
 
@@ -346,37 +752,56 @@ class CallService extends ChangeNotifier {
   /// Hang up, cancel or (for an unanswered incoming call) decline.
   Future<void> hangUp() async {
     final call = _call;
-    if (call == null) return;
-    try {
-      switch (_phase) {
-        case CallPhase.outgoing:
-          await _api.cancelCall(call.id);
-        case CallPhase.incoming:
-          await _api.rejectCall(call.id);
-        default:
-          await _api.endCall(call.id);
-      }
-    } catch (_) {
-      // The other side may have ended it first; either way we are done.
+    if (call == null) {
+      // Still placing the call: start() cancels it on the server.
+      await _finish('Call cancelled');
+      return;
     }
-    await _finish('Call ended', notifyServer: false);
+    final phase = _phase;
+    _stopRinging();
+    unawaited(() async {
+      try {
+        switch (phase) {
+          case CallPhase.outgoing:
+            await _api.cancelCall(call.id);
+          case CallPhase.incoming:
+            await _api.rejectCall(call.id);
+          default:
+            await _api.endCall(call.id);
+        }
+      } catch (_) {
+        // The other side may have ended it first; either way we are done.
+      }
+    }());
+    await _finish(
+      phase == CallPhase.incoming ? 'Call declined' : 'Call ended',
+    );
   }
 
   void _armRingTimeout({int seconds = 45}) {
     _ringTimer?.cancel();
     _ringTimer = Timer(Duration(seconds: seconds + 3), () {
       if (_phase == CallPhase.outgoing || _phase == CallPhase.incoming) {
-        unawaited(_finish('No answer', notifyServer: false));
+        // The server marks the call MISSED itself (and tells the callee).
+        unawaited(
+          _finish(_phase == CallPhase.incoming ? 'Missed call' : 'No answer'),
+        );
       }
     });
   }
 
   Future<void> _finish(String reason, {bool notifyServer = false}) async {
     if (_phase == CallPhase.idle || _phase == CallPhase.ended) return;
-    _ringTimer?.cancel();
+    final call = _call;
+    _cancelTimers();
+    _stopRinging();
     _endReason = reason;
-    await _teardown();
+    _log('finished: $reason');
     _setPhase(CallPhase.ended);
+    if (notifyServer && call != null) {
+      unawaited(_api.endCall(call.id).catchError((_) {}));
+    }
+    await _teardown();
     _resetTimer?.cancel();
     _resetTimer = Timer(const Duration(seconds: 2), () {
       _call = null;
@@ -384,23 +809,58 @@ class CallService extends ChangeNotifier {
     });
   }
 
-  Future<void> _teardown() async {
+  void _cancelTimers() {
     _ringTimer?.cancel();
-    try {
-      for (final t in _local?.getTracks() ?? const <MediaStreamTrack>[]) {
-        await t.stop();
-      }
-      await _local?.dispose();
-    } catch (_) {}
-    try {
-      await _pc?.close();
-    } catch (_) {}
+    _connectTimer?.cancel();
+    _graceTimer?.cancel();
+    _pollTimer?.cancel();
+    _flushTimer?.cancel();
+  }
+
+  void _stopRinging() {
+    unawaited(PushService.instance.cancelIncomingCallAlert());
+  }
+
+  Future<void> _teardown() async {
+    final local = _local;
+    final pc = _pc;
     _local = null;
     _pc = null;
+    _remote = null;
+    _peerReady = null;
     _pendingCandidates.clear();
+    _outQueue.clear();
+    _flushFailures = 0;
+    _seenSeqs.clear();
+    _afterSeq = 0;
+    _signalChain = Future<void>.value();
     _remoteDescriptionSet = false;
     _muted = false;
     _connectedAt = null;
+    try {
+      for (final t in local?.getTracks() ?? const <MediaStreamTrack>[]) {
+        await t.stop();
+      }
+      await local?.dispose();
+    } catch (_) {}
+    try {
+      await pc?.close();
+    } catch (_) {}
+    try {
+      await Helper.setSpeakerphoneOn(false);
+    } catch (_) {}
+    _speaker = false;
+  }
+
+  static void _log(String message) => debugPrint('[call] $message');
+
+  static String _describe(Object error, String fallback) {
+    if (error is CallFailure) return error.message;
+    final text = '$error'.trim();
+    if (text.isEmpty || text.length > 160 || text.startsWith('Instance of')) {
+      return fallback;
+    }
+    return text;
   }
 
   void _setPhase(CallPhase p) {
