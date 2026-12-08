@@ -692,6 +692,7 @@ class GateActivity {
     this.flatLabel,
     this.company,
     this.at,
+    this.attendanceDate,
   });
 
   factory GateActivity.fromJson(Map<String, dynamic> json) => GateActivity(
@@ -706,6 +707,7 @@ class GateActivity {
     flatLabel: asStringOrNull(json['flatLabel']),
     company: asStringOrNull(json['company']),
     at: asDateOrNull(json['at']),
+    attendanceDate: asDateOrNull(json['attendanceDate']),
   );
 
   final String id;
@@ -719,6 +721,7 @@ class GateActivity {
   /// The delivery company — Zepto, Amazon, Swiggy. Null for a visitor.
   final String? company;
   final DateTime? at;
+  final DateTime? attendanceDate;
 
   bool get isDelivery => kind == GateActivityKind.delivery;
   bool get isMaidAttendance => kind == GateActivityKind.maidAttendance;

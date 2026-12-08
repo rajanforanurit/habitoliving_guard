@@ -413,7 +413,11 @@ class _ActivityRow extends StatelessWidget {
           const SizedBox(width: 9),
           Expanded(
             child: Text(
-              activity.sentence(hindi: language),
+              [
+                activity.sentence(hindi: language),
+                if (activity.attendanceDate != null)
+                  Fmt.date(activity.attendanceDate),
+              ].join(' · '),
               style: const TextStyle(
                 color: GateStyle.ink,
                 fontSize: 13.2,

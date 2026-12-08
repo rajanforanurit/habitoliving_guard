@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mime/mime.dart' as mime;
 
 import 'api/files_api.dart';
 
@@ -19,6 +20,7 @@ enum UploadPurpose {
   staff,
   invoice,
   other,
+  domesticHelp,
 }
 
 extension UploadPurposeWire on UploadPurpose {
@@ -32,6 +34,7 @@ extension UploadPurposeWire on UploadPurpose {
     UploadPurpose.staff => 'STAFF',
     UploadPurpose.invoice => 'INVOICE',
     UploadPurpose.other => 'OTHER',
+    UploadPurpose.domesticHelp => 'DOMESTIC_HELP',
   };
 }
 
@@ -146,7 +149,7 @@ class MediaService {
     if (best == null || bestLen >= file.sizeBytes) return file;
     // Even the smallest pass may be over target for pathological inputs; it
     // is still far smaller than the original, so send it rather than fail.
-    final name = _jpegName(file.name);
+    final name = _withExtension(file.name, 'jpg');
     return PickedFile(
       name: name,
       bytes: best,
@@ -155,10 +158,10 @@ class MediaService {
     );
   }
 
-  static String _jpegName(String name) {
+  static String _withExtension(String name, String extension) {
     final dot = name.lastIndexOf('.');
     final stem = dot == -1 ? name : name.substring(0, dot);
-    return '$stem.jpg';
+    return '$stem.$extension';
   }
 
   /// Picks an image from the gallery (a single image).
@@ -357,10 +360,18 @@ class MediaService {
       );
     }
     final name = shot.name.isEmpty ? 'photo.jpg' : shot.name;
+    final namedType = _mimeForExtension(name);
+    // Android may keep the source extension after resizing a photo to JPEG.
+    final mimeType = mime.lookupMimeType('', headerBytes: bytes) ?? namedType;
+    final extension = mimeType == 'image/jpeg'
+        ? 'jpg'
+        : mime.extensionFromMime(mimeType);
     return PickedFile(
-      name: name,
+      name: mimeType != namedType && extension != null
+          ? _withExtension(name, extension)
+          : name,
       bytes: bytes,
-      mimeType: _mimeForExtension(name),
+      mimeType: mimeType,
       sizeBytes: bytes.length,
     );
   }

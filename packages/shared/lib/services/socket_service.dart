@@ -25,6 +25,7 @@ class RealtimeEvent {
 class Events {
   Events._();
 
+  static const ready = 'ready';
   static const notification = 'notification:new';
   static const visitorArrived = 'visitor:arrived';
   static const visitorDecision = 'visitor:decision';
@@ -34,6 +35,7 @@ class Events {
   static const visitorOverstay = 'visitor:overstay';
   static const deliveryArrived = 'delivery:arrived';
   static const deliveryDecision = 'delivery:decision';
+  static const domesticHelpRosterChanged = 'domestic-help:roster-changed';
   static const domesticHelpCheckedIn = 'domestic-help:checked-in';
   static const chatMessage = 'chat:message';
   static const emergencyAlert = 'emergency:alert';
@@ -255,6 +257,7 @@ class SocketService {
 
   /// Every event name the app cares about, plus a wildcard for anything new.
   static const List<String> _allEventNames = [
+    Events.ready,
     Events.notification,
     Events.visitorArrived,
     Events.visitorDecision,
@@ -265,6 +268,7 @@ class SocketService {
     Events.deliveryArrived,
     Events.deliveryDecision,
     Events.domesticHelpCheckedIn,
+    Events.domesticHelpRosterChanged,
     Events.chatMessage,
     Events.emergencyAlert,
     Events.approvalUpdated,

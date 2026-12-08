@@ -1,54 +1,56 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:habitoliving_shared/models/maid.dart';
+import 'package:habitoliving_shared/services/api/maids_api.dart';
 import 'package:habitoliving_shared/services/app_services.dart';
 import 'package:habitoliving_shared/services/format.dart';
+import 'package:habitoliving_shared/services/maid_roster_controller.dart';
+import 'package:habitoliving_shared/ui/widgets/maid_editor.dart';
 
 import 'tower_flat_selector.dart';
 
 class MaidAttendanceScreen extends StatefulWidget {
-  const MaidAttendanceScreen({super.key, this.onRecorded});
+  const MaidAttendanceScreen({super.key, this.onRecorded, this.api});
 
   final VoidCallback? onRecorded;
+  final MaidsApi? api;
 
   @override
   State<MaidAttendanceScreen> createState() => _MaidAttendanceScreenState();
 }
 
 class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
-  final _code = TextEditingController();
-  final _focus = FocusNode();
-  bool _busy = false;
-  String? _error;
-  ({String name, DateTime date, bool alreadyMarked})? _attendance;
+  late final _roster = MaidRosterController(
+    widget.api ?? MaidsApi.guard(AppServices.instance.api),
+    AppServices.instance.socket,
+  );
+  String _search = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _roster.addListener(_updated);
+  }
+
+  void _updated() => setState(() {});
 
   @override
   void dispose() {
-    _code.dispose();
-    _focus.dispose();
+    _roster.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (_busy || _code.text.length != 6) return;
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _busy = true;
-      _error = null;
-      _attendance = null;
-    });
-    try {
-      final result = await AppServices.instance.guard.markMaidAttendance(
-        _code.text,
-      );
-      if (!mounted) return;
-      _code.clear();
-      setState(() => _attendance = result);
-      widget.onRecorded?.call();
-    } catch (error) {
-      if (mounted) setState(() => _error = '$error');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  Future<void> _edit(bool hindi, [MaidProfile? maid]) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => MaidEditor(
+          api: _roster.api,
+          maid: maid,
+          propertiesOnly: maid != null,
+          hindi: hindi,
+        ),
+      ),
+    );
+    if (mounted && saved == true) await _roster.reload();
   }
 
   @override
@@ -56,72 +58,321 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
     valueListenable: gateIsHindi,
     builder: (context, hindi, _) {
       String t(String en, String hi) => gateText(hindi, en, hi);
-      final attendance = _attendance;
+      final roster = _roster.roster;
+      final error = _roster.error;
+      final maids = roster?.maids
+          .where((maid) => maid.matches(_search))
+          .toList();
       return GatePage(
-        body: ListView(
-          padding: const EdgeInsets.all(16),
+        body: Column(
           children: [
-            GateHeader(
-              title: t('Maid attendance', 'मेड उपस्थिति'),
-              language: gateIsHindi,
-            ),
-            const SizedBox(height: 24),
-            TextField(
-              controller: _code,
-              focusNode: _focus,
-              enabled: !_busy,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.done,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6),
-              ],
-              decoration: InputDecoration(
-                labelText: t(
-                  'Six-digit attendance code',
-                  'छह अंकों का उपस्थिति कोड',
-                ),
-                border: const OutlineInputBorder(),
-                errorText: _error,
-                errorMaxLines: 3,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: GateHeader(
+                title: t('Maid attendance', 'मेड उपस्थिति'),
+                language: gateIsHindi,
+                actions: [
+                  IconButton.filledTonal(
+                    tooltip: t('Add maid', 'मेड जोड़ें'),
+                    onPressed: () => _edit(hindi),
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                ],
               ),
-              onChanged: (_) => setState(() {
-                _error = null;
-                _attendance = null;
-              }),
-              onSubmitted: (_) => _submit(),
             ),
-            const SizedBox(height: 16),
-            GateButton(
-              label: t('Mark present', 'उपस्थिति दर्ज करें'),
-              icon: Icons.how_to_reg_rounded,
-              busy: _busy,
-              onPressed: _code.text.length == 6 ? _submit : null,
-            ),
-            if (attendance != null) ...[
-              const SizedBox(height: 20),
-              Semantics(
-                liveRegion: true,
-                child: GateStatusMessage(
-                  icon: Icons.check_circle_outline_rounded,
-                  title: attendance.alreadyMarked
-                      ? t(
-                          'Attendance already marked',
-                          'उपस्थिति पहले से दर्ज है',
-                        )
-                      : t('Attendance recorded', 'उपस्थिति दर्ज हुई'),
-                  message:
-                      '${attendance.name} · ${Fmt.dateFull(attendance.date)}',
-                  action: TextButton(
-                    onPressed: _focus.requestFocus,
-                    child: Text(t('Enter another code', 'दूसरा कोड डालें')),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                onChanged: (query) =>
+                    setState(() => _search = query.trim().toLowerCase()),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  labelText: t('Search maids', 'मेड खोजें'),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
               ),
-            ],
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _roster.reload,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    if (error != null)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: GateStatusMessage(
+                            icon: Icons.error_outline,
+                            title: t(
+                              'Could not load maids',
+                              'मेड की सूची लोड नहीं हुई',
+                            ),
+                            message: '$error',
+                            action: TextButton(
+                              onPressed: _roster.reload,
+                              child: Text(t('Retry', 'फिर कोशिश करें')),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (maids == null && error == null)
+                      const SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    if (maids != null && maids.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: Text(
+                            _search.isEmpty
+                                ? t(
+                                    'No maids on the roster',
+                                    'सूची में कोई मेड नहीं है',
+                                  )
+                                : t(
+                                    'No matching maids',
+                                    'खोज में कोई मेड नहीं मिली',
+                                  ),
+                          ),
+                        ),
+                      ),
+                    if (maids != null)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                        sliver: SliverList.separated(
+                          itemCount: maids.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 12),
+                          findItemIndexCallback: (key) {
+                            final index = maids.indexWhere(
+                              (maid) =>
+                                  maid.id == (key as ValueKey<String>).value,
+                            );
+                            return index < 0 ? null : index;
+                          },
+                          itemBuilder: (context, index) {
+                            final maid = maids[index];
+                            return _MaidCard(
+                              key: ValueKey(maid.id),
+                              maid: maid,
+                              today: roster!.today,
+                              hindi: hindi,
+                              onEdit: () => _edit(hindi, maid),
+                              onMark: (date) async {
+                                final alreadyMarked = await _roster.api
+                                    .markAttendance(maid.id, Fmt.isoDay(date));
+                                if (mounted) widget.onRecorded?.call();
+                                return alreadyMarked;
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       );
     },
   );
+}
+
+class _MaidCard extends StatefulWidget {
+  const _MaidCard({
+    super.key,
+    required this.maid,
+    required this.today,
+    required this.hindi,
+    required this.onEdit,
+    required this.onMark,
+  });
+
+  final MaidProfile maid;
+  final DateTime today;
+  final bool hindi;
+  final VoidCallback onEdit;
+  final Future<bool> Function(DateTime) onMark;
+
+  @override
+  State<_MaidCard> createState() => _MaidCardState();
+}
+
+class _MaidCardState extends State<_MaidCard> {
+  DateTime? _date;
+  final Map<DateTime, bool> _recorded = {};
+  bool _saving = false;
+  String? _error;
+  String _t(String en, String hi) => gateText(widget.hindi, en, hi);
+
+  Future<void> _selectDate() async {
+    final date = await showDatePicker(
+      context: context,
+      currentDate: widget.today,
+      initialDate: _date ?? widget.today,
+      firstDate: DateTime(1900),
+      lastDate: widget.today,
+    );
+    if (!mounted || date == null) return;
+    setState(() {
+      _date = date;
+      _error = null;
+    });
+  }
+
+  Future<void> _mark() async {
+    final date = _date;
+    if (date == null || _saving || _recorded.containsKey(date)) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final alreadyMarked = await widget.onMark(date);
+      if (mounted) setState(() => _recorded[date] = alreadyMarked);
+    } catch (error) {
+      if (mounted) setState(() => _error = '$error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maid = widget.maid;
+    final date = _date;
+    final recorded = _recorded[date];
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final details = [
+      if (maid.startTime != null && maid.endTime != null)
+        '${maid.startTime}–${maid.endTime}',
+      if (maid.properties.isNotEmpty)
+        maid.properties.map((property) => property.label).join(', '),
+    ];
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                MaidAvatar(photoFileId: maid.photoFileId),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          maid.name,
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          maid.workType,
+                          style: text.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: _t('Edit properties', 'प्रॉपर्टी बदलें'),
+                  onPressed: _saving ? null : widget.onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                ),
+              ],
+            ),
+            if (details.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 10, 8, 0),
+                child: Text(
+                  details.join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 4),
+            const Divider(height: 12),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: _t(
+                    'Select attendance date',
+                    'उपस्थिति की तारीख चुनें',
+                  ),
+                  onPressed: _saving ? null : _selectDate,
+                  icon: const Icon(Icons.calendar_today_outlined, size: 20),
+                ),
+                Expanded(
+                  child: Text(
+                    date == null
+                        ? _t('Choose a date', 'तारीख चुनें')
+                        : Fmt.dateFull(date),
+                    style: text.bodyMedium,
+                  ),
+                ),
+                if (recorded != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        recorded
+                            ? _t('Already marked', 'पहले से दर्ज')
+                            : _t('Present', 'उपस्थित'),
+                        style: text.labelLarge?.copyWith(color: colors.primary),
+                      ),
+                    ),
+                  )
+                else if (_saving)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox.square(
+                      dimension: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else if (date != null)
+                  IconButton.filled(
+                    tooltip: _t('Mark present', 'उपस्थिति दर्ज करें'),
+                    onPressed: _mark,
+                    icon: const Icon(Icons.check_rounded),
+                  ),
+              ],
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(_error!, style: TextStyle(color: colors.error)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

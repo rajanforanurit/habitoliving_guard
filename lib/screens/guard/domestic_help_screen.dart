@@ -8,6 +8,7 @@ import 'package:habitoliving_shared/ui/widgets/primitives.dart';
 import 'package:habitoliving_shared/ui/widgets/states.dart';
 
 import '../../app.dart';
+import 'maid_attendance_screen.dart';
 
 class DomesticHelpScreen extends StatefulWidget {
   const DomesticHelpScreen({super.key});
@@ -68,6 +69,15 @@ class _DomesticHelpScreenState extends State<DomesticHelpScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
+          ListRow(
+            title: 'Maid attendance',
+            icon: Icons.fact_check_outlined,
+            showChevron: true,
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const MaidAttendanceScreen()),
+            ),
+          ),
+          const SizedBox(height: 16),
           TextField(
             controller: _code,
             enabled: !_busy,
@@ -77,7 +87,7 @@ class _DomesticHelpScreenState extends State<DomesticHelpScreen> {
               LengthLimitingTextInputFormatter(6),
             ],
             decoration: const InputDecoration(
-              labelText: 'Six-digit entry code',
+              labelText: 'Entry code for other domestic workers',
             ),
             onChanged: (_) => setState(() => _helper = null),
           ),
@@ -127,7 +137,9 @@ class _DomesticHelpScreenState extends State<DomesticHelpScreen> {
               if (snapshot.hasError) {
                 return ErrorState(compact: true, message: '${snapshot.error}');
               }
-              final helpers = snapshot.data;
+              final helpers = snapshot.data
+                  ?.where((worker) => worker.type.toUpperCase() != 'MAID')
+                  .toList();
               if (helpers == null) return const LinearProgressIndicator();
               if (helpers.isEmpty) {
                 return const EmptyState(

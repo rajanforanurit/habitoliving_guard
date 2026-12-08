@@ -95,11 +95,13 @@ class GateHeader extends StatelessWidget {
     required this.title,
     required this.language,
     this.onBack,
+    this.actions = const [],
   });
 
   final String title;
   final ValueNotifier<bool> language;
   final VoidCallback? onBack;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -122,6 +124,8 @@ class GateHeader extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 6),
+      ...actions,
+      if (actions.isNotEmpty) const SizedBox(width: 4),
       GateLanguageButton(notifier: language),
     ],
   );
