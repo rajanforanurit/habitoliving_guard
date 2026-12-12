@@ -1,11 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../models/json.dart';
 import '../models/calls.dart';
 import 'api/calls_api.dart';
+import 'api_client.dart';
+import 'calls/call_background.dart' show kCallEndPushKinds;
+import 'calls/call_ringer.dart';
+import 'calls/incoming_call_info.dart';
+import 'calls/native_call_ui.dart';
 import 'push_service.dart';
 import 'socket_service.dart';
 
@@ -46,10 +53,24 @@ class CallFailure implements Exception {
 /// STUN/TURN servers the backend hands out (`/calls/ice-servers`). No SIM card
 /// and no phone number is involved.
 ///
+/// Ringing an incoming call, like WhatsApp:
+/// - App in front (Android): the in-app call screen plus the phone's ringtone
+///   ([CallRinger]).
+/// - App in the background or closed, phone locked: the native full-screen
+///   call screen ([NativeCallUi]), with the ringtone.
+/// - Phone in use in another app: the native heads-up call notification with
+///   the caller's name and photo, Answer and Decline.
+/// - iOS: always CallKit (banner or full screen), which rings by itself.
+/// Answer / Decline from any of them goes through [accept] / [reject], so the
+/// server, the caller and every screen on this phone see it at once, and the
+/// ringing stops the moment the call is answered, declined, cancelled or ends.
+///
 /// Reliability:
 /// - An incoming call shows from the socket event, from the push (app in the
-///   background or closed) and from `GET /calls/active` whenever the socket
-///   (re)connects or the app resumes, so a missed event does not lose the call.
+///   background or closed), from `GET /calls/active` whenever the socket
+///   (re)connects or the app resumes, and from the native call screen's own
+///   list, so a missed event does not lose the call. All of them are keyed by
+///   the call id, so the same call never shows twice.
 /// - Signals (offer, answer, ICE candidates) are sent with a REST request and
 ///   stored on the call. They arrive over the socket (`call:signal` with a
 ///   `seq`) and are also polled from `GET /calls/:id/signals` every second
@@ -60,7 +81,7 @@ class CallFailure implements Exception {
 ///
 /// One call at a time per device. The UI listens to this object; the call
 /// screen is driven from [phase].
-class CallService extends ChangeNotifier {
+class CallService extends ChangeNotifier with WidgetsBindingObserver {
   CallService(this._api, this._socket);
 
   final CallsApi _api;
@@ -74,6 +95,8 @@ class CallService extends ChangeNotifier {
   bool _isCaller = false;
   String? _peerName;
   String? _peerLabel;
+  String? _peerAvatarFileId;
+  String? _peerAvatarUrl;
   String? _endReason;
   bool _muted = false;
   bool _speaker = false;
@@ -82,6 +105,18 @@ class CallService extends ChangeNotifier {
   Timer? _resetTimer;
   Timer? _connectTimer;
   Timer? _graceTimer;
+
+  // Incoming-call presentation.
+  IncomingCallInfo? _incoming;
+
+  /// Call id the native call screen is showing (or has answered), if any.
+  String? _nativeCallId;
+
+  bool _appInForeground = true;
+
+  /// Calls that already finished on this phone, so a late push, socket event
+  /// or native event for them never rings again.
+  final Map<String, DateTime> _finishedIds = {};
 
   RTCPeerConnection? _pc;
   Future<void>? _peerReady;
@@ -116,6 +151,12 @@ class CallService extends ChangeNotifier {
   bool get isCaller => _isCaller;
   String get peerName => _peerName ?? 'Unknown';
   String? get peerLabel => _peerLabel;
+
+  /// The other person's profile photo (file id for `AuthedImage`), if known.
+  String? get peerAvatarFileId => _peerAvatarFileId;
+
+  /// The other person's profile photo as a plain URL, if the backend sent one.
+  String? get peerAvatarUrl => _peerAvatarUrl;
   String? get endReason => _endReason;
   bool get muted => _muted;
   bool get speaker => _speaker;
@@ -125,11 +166,17 @@ class CallService extends ChangeNotifier {
   /// True once the other person's audio track has arrived.
   bool get hasRemoteAudio => _remote != null;
 
-  /// Subscribes to call events, push taps and socket reconnects. Safe to call
-  /// repeatedly; the signed-in shell calls it once.
+  static bool get _isIOS => !kIsWeb && Platform.isIOS;
+
+  /// Subscribes to call events, push taps, socket reconnects and the native
+  /// call screen. Safe to call repeatedly; AppServices calls it once the
+  /// session is restored and the signed-in shell calls it again.
   void attach() {
     if (_attached) return;
     _attached = true;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _appInForeground =
+        lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _subs
       ..add(_socket.on(Events.callIncoming, _onIncoming))
       ..add(_socket.on(Events.callAccepted, _onAccepted))
@@ -139,7 +186,7 @@ class CallService extends ChangeNotifier {
       ..add(
         _socket.on(
           Events.callCancelled,
-          (e) => _onFinished(e, 'Call cancelled'),
+          (e) => _onFinished(e, 'Missed call'),
         ),
       )
       ..add(_socket.on(Events.callEnded, (e) => _onFinished(e, 'Call ended')))
@@ -155,7 +202,10 @@ class CallService extends ChangeNotifier {
 
     _socket.connected.addListener(onConnection);
     _connectionListener = onConnection;
+    WidgetsBinding.instance.addObserver(this);
     PushService.instance.callPushHandler = handlePush;
+    NativeCallUi.instance.setActionHandler(_onNativeAction);
+    unawaited(_adoptNativeCalls());
     if (_socket.connected.value) unawaited(syncActive());
   }
 
@@ -168,7 +218,9 @@ class CallService extends ChangeNotifier {
     final listener = _connectionListener;
     if (listener != null) _socket.connected.removeListener(listener);
     _connectionListener = null;
+    WidgetsBinding.instance.removeObserver(this);
     PushService.instance.callPushHandler = null;
+    NativeCallUi.instance.setActionHandler(null);
     _attached = false;
     _cancelTimers();
     _resetTimer?.cancel();
@@ -176,11 +228,43 @@ class CallService extends ChangeNotifier {
     if (call != null && busy) {
       unawaited(_api.endCall(call.id).catchError((_) {}));
     }
-    _stopRinging();
+    unawaited(CallRinger.instance.stop());
+    final nativeId = _nativeCallId;
+    if (nativeId != null) unawaited(NativeCallUi.instance.dismiss(nativeId));
+    _nativeCallId = null;
+    _incoming = null;
     unawaited(_teardown());
     _phase = CallPhase.idle;
     _call = null;
     notifyListeners();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        // Android often drops the socket in the background; reopen it.
+        _socket.reconnectIfDown();
+        unawaited(syncActive());
+        setAppForeground(true);
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        setAppForeground(false);
+      case AppLifecycleState.inactive:
+        // Notification shade, app switcher, incoming system dialog: no change.
+        break;
+    }
+  }
+
+  /// The app moved to the front (true) or away from it (false). While an
+  /// incoming call rings on Android this switches between the in-app ringing
+  /// screen and the native call screen / heads-up notification.
+  void setAppForeground(bool foreground) {
+    if (_appInForeground == foreground) return;
+    _appInForeground = foreground;
+    _syncAlerting();
+    if (foreground) unawaited(_adoptNativeCalls());
   }
 
   // ----------------------------------------------------------- outgoing
@@ -197,6 +281,9 @@ class CallService extends ChangeNotifier {
     _isCaller = true;
     _peerName = contact.name;
     _peerLabel = contact.label ?? contact.roleLabel;
+    _peerAvatarFileId = contact.avatarFileId;
+    _peerAvatarUrl = null;
+    _incoming = null;
     _call = null;
     _setPhase(CallPhase.outgoing);
     try {
@@ -223,40 +310,36 @@ class CallService extends ChangeNotifier {
   // ----------------------------------------------------------- incoming
 
   void _onIncoming(RealtimeEvent e) {
-    final d = e.data;
-    final callId = asStringOrNull(d['callId']);
-    if (callId == null || _call?.id == callId) return;
+    final info = IncomingCallInfo.fromMap(e.data);
+    if (info == null || _call?.id == info.callId) return;
+    if (_wasFinished(info.callId)) return;
     if (busy) {
       // Already on a call: decline quietly so the caller is not left ringing.
-      unawaited(_api.rejectCall(callId).catchError((_) {}));
+      unawaited(_api.rejectCall(info.callId).catchError((_) {}));
       return;
     }
-    _presentIncoming(
-      callId: callId,
-      callerId: asString(d['callerId']),
-      callerName: asStringOrNull(d['callerName']),
-      callerRole: asString(d['callerRole']),
-      callerLabel: asStringOrNull(d['callerLabel']),
-      ringSeconds: asInt(d['ringSeconds'], fallback: 45),
-    );
+    _presentIncoming(info);
   }
 
   /// Handles a tapped or foreground push. Returns true when it was a call push.
   bool handlePush(Map<String, dynamic> data) {
     final kind = data['kind']?.toString();
+    if (kCallEndPushKinds.contains(kind)) {
+      final callId = data['callId']?.toString();
+      if (callId != null && _call?.id == callId && busy) {
+        // Let the server say how it ended (cancelled, answered elsewhere...).
+        unawaited(_poll());
+        if (_phase == CallPhase.incoming) unawaited(_confirmStillRinging(callId));
+      }
+      return true;
+    }
     if (kind != 'incoming_call') return false;
-    final callId = asStringOrNull(data['callId']);
-    if (callId == null || _call?.id == callId || busy) return true;
-    _presentIncoming(
-      callId: callId,
-      callerId: asString(data['callerId']),
-      callerName: asStringOrNull(data['callerName']),
-      callerRole: asString(data['callerRole']),
-      callerLabel: asStringOrNull(data['callerLabel']),
-      ringSeconds: asInt(data['ringSeconds'], fallback: 45),
-    );
+    final info = IncomingCallInfo.fromMap(data);
+    if (info == null || _call?.id == info.callId || busy) return true;
+    if (_wasFinished(info.callId)) return true;
+    _presentIncoming(info);
     // The push may be late: make sure it is still ringing.
-    unawaited(_confirmStillRinging(callId));
+    unawaited(_confirmStillRinging(info.callId));
     return true;
   }
 
@@ -270,14 +353,18 @@ class CallService extends ChangeNotifier {
       if (active == null || busy) return;
       if (active.status == 'RINGING' &&
           !active.isCaller &&
-          active.ringSecondsLeft > 2) {
+          active.ringSecondsLeft > 2 &&
+          !_wasFinished(active.call.id)) {
         _presentIncoming(
-          callId: active.call.id,
-          callerId: active.call.callerId,
-          callerName: active.call.callerName,
-          callerRole: active.callerRole,
-          callerLabel: active.call.callerLabel,
-          ringSeconds: active.ringSecondsLeft,
+          IncomingCallInfo(
+            callId: active.call.id,
+            callerId: active.call.callerId,
+            callerRole: active.callerRole,
+            callerName: active.call.callerName,
+            callerLabel: active.call.callerLabel,
+            avatarFileId: active.call.callerAvatarFileId,
+            ringSeconds: active.ringSecondsLeft,
+          ),
         );
       }
     } catch (e) {
@@ -287,45 +374,79 @@ class CallService extends ChangeNotifier {
     }
   }
 
-  void _presentIncoming({
-    required String callId,
-    required String callerId,
-    required String? callerName,
-    required String callerRole,
-    required String? callerLabel,
-    required int ringSeconds,
+  /// [alert]: false when the native call screen already shows this call
+  /// (it was opened by the push while the app was closed). [answering]: the
+  /// person already tapped Answer there, so nothing should ring.
+  void _presentIncoming(
+    IncomingCallInfo info, {
+    bool alert = true,
+    bool answering = false,
   }) {
     _resetTimer?.cancel();
     _isCaller = false;
-    _peerName = (callerName == null || callerName.trim().isEmpty)
-        ? 'Incoming call'
-        : callerName;
-    _peerLabel = switch (callerRole) {
-      'RESIDENT' => callerLabel == null ? 'Resident' : 'Flat $callerLabel',
-      'GUARD' => callerLabel == null ? 'Security guard' : 'Security · $callerLabel',
-      'SOCIETY_ADMIN' => callerLabel ?? 'Society admin',
-      _ => callerLabel,
-    };
+    _incoming = info;
+    _peerName = info.displayName;
+    _peerLabel = info.subtitle;
+    _peerAvatarFileId = info.avatarFileId;
+    _peerAvatarUrl = info.avatarUrl;
     _endReason = null;
     _call = CallRecord(
-      id: callId,
-      callerId: callerId,
+      id: info.callId,
+      callerId: info.callerId,
       calleeId: '',
       status: 'RINGING',
-      callerName: _peerName,
-      callerLabel: callerLabel,
+      callerName: info.callerName,
+      callerLabel: info.callerLabel,
+      callerAvatarFileId: info.avatarFileId,
     );
-    _log('incoming call $callId from $callerRole');
+    _log('incoming call ${info.callId} from ${info.callerRole}');
     _setPhase(CallPhase.incoming);
-    _armRingTimeout(seconds: ringSeconds);
+    _armRingTimeout(seconds: info.ringSeconds);
     _startPolling();
+    if (!alert) _nativeCallId = info.callId;
+    if (!answering) _syncAlerting();
+  }
+
+  /// Rings the right way for where the app is (see the class comment).
+  void _syncAlerting() {
+    final info = _incoming;
+    final call = _call;
+    if (_phase != CallPhase.incoming ||
+        info == null ||
+        call == null ||
+        info.callId != call.id) {
+      unawaited(CallRinger.instance.stop());
+      return;
+    }
+    if (!NativeCallUi.supported) {
+      unawaited(CallRinger.instance.start());
+      return;
+    }
+    if (_isIOS) {
+      // CallKit rings on iOS, in front or not, like every calling app.
+      if (_nativeCallId != info.callId) _showNative(info);
+      return;
+    }
+    if (_appInForeground) {
+      // The app's own call screen takes over: close the native one fully
+      // (not just its notification) so no ringing system call is left behind.
+      if (_nativeCallId == info.callId) {
+        unawaited(NativeCallUi.instance.dismiss(info.callId));
+        _nativeCallId = null;
+      }
+      unawaited(CallRinger.instance.start());
+    } else {
+      unawaited(CallRinger.instance.stop());
+      if (_nativeCallId != info.callId) _showNative(info);
+    }
+  }
+
+  void _showNative(IncomingCallInfo info) {
+    _nativeCallId = info.callId;
     unawaited(
-      PushService.instance.showIncomingCallAlert(
-        callId: callId,
-        title: _peerName!,
-        body: _peerLabel == null
-            ? 'Incoming Habito Living call'
-            : 'Incoming call · ${_peerLabel!}',
+      NativeCallUi.instance.showIncoming(
+        info,
+        accessToken: ApiClient.instance.accessToken,
       ),
     );
   }
@@ -337,7 +458,11 @@ class CallService extends ChangeNotifier {
           _phase == CallPhase.incoming &&
           latest.status != 'RINGING') {
         await _finish(
-          latest.status == 'MISSED' ? 'Missed call' : 'Call ended',
+          latest.status == 'ACCEPTED'
+              ? 'Answered on another device'
+              : (latest.status == 'MISSED' || latest.status == 'CANCELLED')
+              ? 'Missed call'
+              : 'Call ended',
         );
       }
     } catch (_) {
@@ -348,15 +473,32 @@ class CallService extends ChangeNotifier {
   void _onFinished(RealtimeEvent event, String message) {
     final call = _call;
     if (call != null && event.data['callId'] == call.id) {
-      unawaited(_finish(message));
+      // "Missed call" only makes sense for the person being called.
+      final reason = (_isCaller && message == 'Missed call')
+          ? 'Call cancelled'
+          : message;
+      unawaited(_finish(reason));
     }
   }
 
-  Future<void> accept() async {
+  /// Answer. [fromNative]: tapped on the native call screen (which then keeps
+  /// showing the ongoing call) rather than in the app.
+  Future<void> accept({bool fromNative = false}) async {
     final call = _call;
     if (call == null || _phase != CallPhase.incoming || _accepting) return;
     _accepting = true;
-    _stopRinging();
+    unawaited(CallRinger.instance.stop());
+    if (fromNative) {
+      _nativeCallId = call.id;
+    } else if (_nativeCallId == call.id) {
+      if (_isIOS) {
+        // Let CallKit answer too: it then owns the audio session.
+        unawaited(NativeCallUi.instance.answer(call.id));
+      } else {
+        unawaited(NativeCallUi.instance.dismiss(call.id));
+        _nativeCallId = null;
+      }
+    }
     _socket.reconnectIfDown();
     try {
       final latest = await _api.callStatus(call.id);
@@ -380,14 +522,87 @@ class CallService extends ChangeNotifier {
     }
   }
 
-  Future<void> reject() async {
+  /// Decline. [fromNative]: tapped on the native call screen, which has
+  /// already closed itself.
+  Future<void> reject({bool fromNative = false}) async {
     final call = _call;
     if (call == null) return;
-    _stopRinging();
+    if (fromNative && _nativeCallId == call.id) _nativeCallId = null;
+    unawaited(CallRinger.instance.stop());
     try {
       await _api.rejectCall(call.id);
     } catch (_) {}
     await _finish('Call declined');
+  }
+
+  // ------------------------------------------------------ native call screen
+
+  void _onNativeAction(NativeCallAction action) {
+    final call = _call;
+    final isCurrent = call != null && callUuidFor(call.id) == action.uuid;
+    switch (action.type) {
+      case NativeCallActionType.accept:
+        if (isCurrent) {
+          if (_phase == CallPhase.incoming) unawaited(accept(fromNative: true));
+          return;
+        }
+        final info = action.info;
+        if (info == null || _wasFinished(info.callId)) return;
+        if (busy) {
+          // On another call: this one cannot be answered here.
+          unawaited(NativeCallUi.instance.dismiss(info.callId));
+          return;
+        }
+        // Answered on the native screen before the app knew about the call
+        // (it was closed, or still starting).
+        _presentIncoming(info, alert: false, answering: true);
+        unawaited(accept(fromNative: true));
+      case NativeCallActionType.decline:
+        if (isCurrent) {
+          if (_phase == CallPhase.incoming) unawaited(reject(fromNative: true));
+          return;
+        }
+        final info = action.info;
+        if (info != null && !_wasFinished(info.callId)) {
+          _markFinished(info.callId);
+          unawaited(_api.rejectCall(info.callId).catchError((_) {}));
+        }
+      case NativeCallActionType.ended:
+        if (isCurrent && busy) {
+          // Hung up on the native screen (lock screen, ongoing-call
+          // notification); it has already closed itself.
+          _nativeCallId = null;
+          unawaited(hangUp());
+        }
+      case NativeCallActionType.timeout:
+        if (isCurrent && _phase == CallPhase.incoming) {
+          _nativeCallId = null;
+          unawaited(_finish('Missed call'));
+        }
+    }
+  }
+
+  /// Takes over calls the native layer is showing: one answered while the app
+  /// was closed (answer it now), or one still ringing (show it in the app).
+  Future<void> _adoptNativeCalls() async {
+    if (!_attached || !NativeCallUi.supported) return;
+    final pending = await NativeCallUi.instance.activeCalls();
+    for (final p in pending) {
+      final id = p.info.callId;
+      if (_call?.id == id) continue;
+      if (_wasFinished(id)) {
+        unawaited(NativeCallUi.instance.dismiss(id));
+        continue;
+      }
+      if (busy) continue;
+      _presentIncoming(p.info, alert: false, answering: p.accepted);
+      if (p.accepted) {
+        unawaited(accept(fromNative: true));
+      } else {
+        unawaited(_confirmStillRinging(id));
+      }
+      return;
+    }
   }
 
   // ------------------------------------------------------------- signaling
@@ -758,7 +973,7 @@ class CallService extends ChangeNotifier {
       return;
     }
     final phase = _phase;
-    _stopRinging();
+    unawaited(CallRinger.instance.stop());
     unawaited(() async {
       try {
         switch (phase) {
@@ -794,7 +1009,15 @@ class CallService extends ChangeNotifier {
     if (_phase == CallPhase.idle || _phase == CallPhase.ended) return;
     final call = _call;
     _cancelTimers();
-    _stopRinging();
+    // Stop every ringtone and close the native call screen at once. For an
+    // incoming call this also clears the ongoing-call notification of a call
+    // answered there (a no-op when the native screen already closed itself).
+    unawaited(CallRinger.instance.stop());
+    final nativeId = _nativeCallId ?? (_isCaller ? null : call?.id);
+    _nativeCallId = null;
+    if (nativeId != null) unawaited(NativeCallUi.instance.dismiss(nativeId));
+    if (call != null) _markFinished(call.id);
+    _incoming = null;
     _endReason = reason;
     _log('finished: $reason');
     _setPhase(CallPhase.ended);
@@ -809,16 +1032,26 @@ class CallService extends ChangeNotifier {
     });
   }
 
+  void _markFinished(String callId) {
+    final now = DateTime.now();
+    _finishedIds[callId] = now;
+    _finishedIds.removeWhere(
+      (_, at) => now.difference(at) > const Duration(minutes: 10),
+    );
+  }
+
+  bool _wasFinished(String callId) {
+    final at = _finishedIds[callId];
+    return at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 10);
+  }
+
   void _cancelTimers() {
     _ringTimer?.cancel();
     _connectTimer?.cancel();
     _graceTimer?.cancel();
     _pollTimer?.cancel();
     _flushTimer?.cancel();
-  }
-
-  void _stopRinging() {
-    unawaited(PushService.instance.cancelIncomingCallAlert());
   }
 
   Future<void> _teardown() async {
@@ -865,6 +1098,7 @@ class CallService extends ChangeNotifier {
 
   void _setPhase(CallPhase p) {
     _phase = p;
+    if (p != CallPhase.incoming) unawaited(CallRinger.instance.stop());
     notifyListeners();
   }
 }

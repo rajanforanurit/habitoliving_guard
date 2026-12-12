@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -9,6 +8,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'app_services.dart';
 import 'auth_service.dart';
+import 'calls/call_background.dart';
+import 'calls/native_call_ui.dart';
 
 /// What to do when a notification is tapped.
 ///
@@ -24,10 +25,17 @@ typedef PushRouter = void Function(Map<String, dynamic> data);
 /// services do not exist.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  // Nothing to do here: the OS shows the notification from the `notification`
-  // block. This handler exists so data-only messages in the background are not
-  // dropped, and so the app can be woken to sync the inbox.
+  // Plain notifications are shown by the OS from the `notification` block.
+  // Incoming calls are handled here: on Android this shows the phone's own
+  // incoming-call screen (full screen when locked, a heads-up notification
+  // with Answer / Decline otherwise) and rings until the call is answered,
+  // declined or cancelled.
   debugPrint('Push received in background: ${message.messageId}');
+  try {
+    await handleCallPushInBackground(message);
+  } catch (e) {
+    debugPrint('Background call push failed: $e');
+  }
 }
 
 /// Push notification client.
@@ -47,9 +55,63 @@ class PushService extends ChangeNotifier {
   PushService._();
   static final PushService instance = PushService._();
 
+  /// Which app this is: 'RESIDENT', 'GUARD' or 'ADMIN'. Sent with the push
+  /// token so the backend sends through this app's own Firebase project (the
+  /// three apps are three projects; FCM refuses a token from another one).
+  static String? appKind;
+
+  static bool _backgroundHandlerRegistered = false;
+
+  /// Call from `main()` before `runApp`: starts Firebase and registers the FCM
+  /// background handler first thing, so a call push that starts the app while
+  /// it is closed always finds the handler, however the rest of start-up goes.
+  ///
+  /// [options] is tried first (null = android/app/google-services.json); when
+  /// that fails and [fallbackOptions] is given (the app's generated
+  /// `DefaultFirebaseOptions.currentPlatform`), Firebase starts from those.
+  static Future<void> bootstrap({
+    String? app,
+    FirebaseOptions? options,
+    FirebaseOptions? fallbackOptions,
+  }) async {
+    if (app != null) appKind = app;
+    try {
+      if (Firebase.apps.isEmpty) {
+        try {
+          await Firebase.initializeApp(options: options);
+        } catch (e) {
+          if (fallbackOptions == null) rethrow;
+          debugPrint('Firebase native config not usable ($e); using firebase_options.dart');
+          await Firebase.initializeApp(options: fallbackOptions);
+        }
+      }
+      _registerBackgroundHandler();
+    } catch (e) {
+      // init() tries again and records the error for the Settings screen.
+      debugPrint('Firebase early start failed: $e');
+    }
+  }
+
+  static void _registerBackgroundHandler() {
+    if (_backgroundHandlerRegistered) return;
+    _backgroundHandlerRegistered = true;
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  }
+
+  /// Firebase project of this app build (habitolivingai / habitolivinggaurd /
+  /// habitolivingadmin), or null when Firebase did not start.
+  static String? get firebaseProjectId {
+    try {
+      return Firebase.app().options.projectId;
+    } catch (_) {
+      return null;
+    }
+  }
+
   bool _available = false;
   bool _initialised = false;
   String? _token;
+  String? _voipToken;
   PushRouter? _router;
 
   /// True when the Firebase plugin is initialised and a token is available.
@@ -113,8 +175,6 @@ class PushService extends ChangeNotifier {
         ),
       );
 
-  static const int _callNotificationId = 7301;
-
   /// Set by CallService: takes incoming-call pushes (tap or foreground) and
   /// returns true when it handled them.
   bool Function(Map<String, dynamic> data)? callPushHandler;
@@ -132,12 +192,16 @@ class PushService extends ChangeNotifier {
     _router = onMessage;
 
     try {
-      await Firebase.initializeApp();
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp();
       _available = true;
     } catch (e) {
       debugPrint('Firebase init failed (push disabled): $e');
       return;
     }
+
+    // Without this, nothing of the app runs for a push while it is in the
+    // background or closed, so incoming calls could not ring.
+    _registerBackgroundHandler();
 
     final messaging = FirebaseMessaging.instance;
 
@@ -150,6 +214,7 @@ class PushService extends ChangeNotifier {
 
     await _initLocalNotifications();
     await _registerListeners(messaging);
+    NativeCallUi.instance.onVoipTokenChanged = () => unawaited(_syncVoipToken());
   }
 
   Future<void> _initLocalNotifications() async {
@@ -213,9 +278,9 @@ class PushService extends ChangeNotifier {
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
     final data = message.data;
-    // An incoming call is shown by the call screen (which rings through
-    // showIncomingCallAlert), not as a plain notification.
-    if (data['kind'] == 'incoming_call') {
+    // Calls are shown and rung by CallService (in-app screen or the phone's
+    // call screen), never as a plain notification.
+    if (isCallPush(data)) {
       callPushHandler?.call(data);
       return;
     }
@@ -289,10 +354,36 @@ class PushService extends ChangeNotifier {
         token: token,
         platform: Platform.isIOS ? 'IOS' : 'ANDROID',
         deviceName: Platform.localHostname,
+        fcmProjectId: firebaseProjectId,
+        app: appKind,
       );
       debugPrint('Push token registered');
     } catch (e) {
       debugPrint('Push token registration failed: $e');
+    }
+    await _syncVoipToken();
+  }
+
+  /// iOS: registers the VoIP (PushKit) token. The backend sends incoming
+  /// calls to it as VoIP pushes, which wake even a closed app and ring
+  /// through CallKit. Registered with platform `IOS_VOIP`.
+  Future<void> _syncVoipToken() async {
+    if (!Platform.isIOS || _token == null) return;
+    if (AppServices.instance.auth.status.value != AuthStatus.authenticated) {
+      return;
+    }
+    final voip = await NativeCallUi.instance.voipToken();
+    if (voip == null) return;
+    try {
+      await AppServices.instance.pushTokens.register(
+        token: voip,
+        platform: 'IOS_VOIP',
+        deviceName: Platform.localHostname,
+      );
+      _voipToken = voip;
+      debugPrint('VoIP push token registered');
+    } catch (e) {
+      debugPrint('VoIP push token registration failed: $e');
     }
   }
 
@@ -306,55 +397,15 @@ class PushService extends ChangeNotifier {
       debugPrint('Push token removal failed: $e');
     }
     _token = null;
-  }
-
-  /// Rings (insistently, with the ringtone) for an incoming call until
-  /// [cancelIncomingCallAlert]; full-screen on a locked phone where allowed.
-  Future<void> showIncomingCallAlert({
-    required String callId,
-    required String title,
-    required String body,
-  }) async {
-    try {
-      final androidDetails = AndroidNotificationDetails(
-        _callChannel.id,
-        _callChannel.name,
-        channelDescription: _callChannel.description,
-        importance: Importance.max,
-        priority: Priority.max,
-        category: AndroidNotificationCategory.call,
-        fullScreenIntent: true,
-        ongoing: true,
-        autoCancel: false,
-        playSound: true,
-        sound: const UriAndroidNotificationSound(
-          'content://settings/system/ringtone',
-        ),
-        // FLAG_INSISTENT: repeat the sound until the notification is cancelled.
-        additionalFlags: Int32List.fromList(const <int>[4]),
-        timeoutAfter: 60000,
-        icon: '@mipmap/ic_launcher',
-      );
-      const darwinDetails = DarwinNotificationDetails(
-        presentAlert: true,
-        presentSound: true,
-      );
-      await _local.show(
-        _callNotificationId,
-        title,
-        body,
-        NotificationDetails(android: androidDetails, iOS: darwinDetails),
-        payload: _encode({'kind': 'incoming_call', 'callId': callId}),
-      );
-    } catch (e) {
-      debugPrint('Incoming call alert failed: $e');
+    final voip = _voipToken;
+    if (voip != null) {
+      try {
+        await AppServices.instance.pushTokens.remove(voip);
+      } catch (e) {
+        debugPrint('VoIP push token removal failed: $e');
+      }
+      _voipToken = null;
     }
-  }
-
-  Future<void> cancelIncomingCallAlert() async {
-    try {
-      await _local.cancel(_callNotificationId);
-    } catch (_) {}
   }
 
   Future<void> _showLocal({

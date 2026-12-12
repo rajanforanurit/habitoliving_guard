@@ -1,0 +1,37 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      Merged into the resident, guard and admin apps (this package is a plugin of all three),
+      so every app declares the same calling permissions without editing its own manifest.
+    -->
+
+    <!-- Ring and vibrate (in-app ringer). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Android 13+: without it no notification shows, including the incoming-call screen. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Full-screen incoming call over the lock screen. Android 14+ grants it only to calling /
+         alarm apps: declare "calling" for it in Play Console → App content → Full-screen intent. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+    <!-- The call itself (WebRTC audio) and switching speaker / earpiece / Bluetooth headset
+         (Android 12+ asks for "Nearby devices" before a Bluetooth headset can be used). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Keep the CPU awake while a call push wakes the app, and show over the lock screen. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
+
+    <!-- "Let app always run in background?" dialog from the call setup screen. Google Play
+         allows it for apps whose core feature is real-time calling; if a review rejects it,
+         delete this line: the setup screen then opens the battery settings list instead. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Ongoing-call service of flutter_callkit_incoming (Android 14 foreground service types). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+</manifest>

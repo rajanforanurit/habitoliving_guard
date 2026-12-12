@@ -4,7 +4,7 @@
 // lib/app.dart mounting this widget. Delete this file and that line to
 // remove the banner.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:habitoliving_shared/ui/tokens.dart';
 import 'update_install.dart';

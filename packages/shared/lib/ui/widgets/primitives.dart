@@ -6,7 +6,7 @@
 // (Card, Button, Scaffold, Row) the Flutter one is shadowed by the shadcn one
 // only if it is also exported; to keep that unambiguous we hide the shadcn
 // layout re-exports that collide and let Flutter own structure.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../icons.dart';
 import '../spacing.dart';

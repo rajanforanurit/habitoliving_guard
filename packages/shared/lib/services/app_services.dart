@@ -6,6 +6,7 @@ import '../models/user.dart';
 import 'api_client.dart';
 import 'api/calls_api.dart';
 import 'call_service.dart';
+import 'calls/native_call_ui.dart';
 import 'api/admin_api.dart';
 import 'api/files_api.dart';
 import 'media_service.dart';
@@ -47,6 +48,9 @@ class AppServices {
   /// Kept separate from the constructor so `AppServices.instance` is safe to
   /// reference from a `late final` field initialiser.
   Future<void> init() async {
+    // Listen to the phone's call screen first: an Answer / Decline tapped
+    // while the app was closed is delivered as soon as the app starts.
+    await NativeCallUi.instance.init();
     await auth.restoreSession();
     if (auth.status.value == AuthStatus.authenticated) {
       attachSession();
@@ -66,6 +70,9 @@ class AppServices {
       if (await api.refreshAccessToken()) socket.connect(api.accessToken);
     };
     socket.connect(api.accessToken);
+    // Incoming calls ring even before the signed-in shell is on screen (the
+    // app may have been started in the background by a call).
+    calls.attach();
   }
 
   /// Drops the session and closes the socket. Used on logout.

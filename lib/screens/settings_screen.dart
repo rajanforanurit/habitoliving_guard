@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:habitoliving_shared/services/app_services.dart';
 import 'package:habitoliving_shared/services/preferences.dart';
 import 'package:habitoliving_shared/services/push_service.dart';
+import 'package:habitoliving_shared/ui/widgets/call_setup_screen.dart';
 import 'package:habitoliving_shared/ui/icons.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
 import 'package:habitoliving_shared/ui/widgets/app_scaffold.dart';
@@ -218,6 +219,14 @@ class SettingsScreen extends StatelessWidget {
                               }
                             : null,
                       ),
+                    ),
+                    const Hairline(),
+                    ListRow(
+                      title: 'Calls & permissions',
+                      subtitle: 'Ring for calls even when the app is closed',
+                      icon: Icons2.phone,
+                      showChevron: true,
+                      onTap: () => CallSetupFlow.open(context),
                     ),
                     const Hairline(),
                     ListRow(
