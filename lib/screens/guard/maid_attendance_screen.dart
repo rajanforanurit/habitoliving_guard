@@ -4,6 +4,7 @@ import 'package:habitoliving_shared/services/api/maids_api.dart';
 import 'package:habitoliving_shared/services/app_services.dart';
 import 'package:habitoliving_shared/services/format.dart';
 import 'package:habitoliving_shared/services/maid_roster_controller.dart';
+import 'package:habitoliving_shared/ui/tokens.dart';
 import 'package:habitoliving_shared/ui/widgets/maid_editor.dart';
 
 import 'tower_flat_selector.dart';
@@ -313,55 +314,66 @@ class _MaidCardState extends State<_MaidCard> {
                   ),
                 ),
               ),
-            const SizedBox(height: 4),
-            const Divider(height: 12),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: _t(
-                    'Select attendance date',
-                    'उपस्थिति की तारीख चुनें',
-                  ),
-                  onPressed: _saving ? null : _selectDate,
-                  icon: const Icon(Icons.calendar_today_outlined, size: 20),
+            const SizedBox(height: Tokens.space4),
+            OutlinedButton(
+              onPressed: _saving ? null : _selectDate,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(Tokens.controlHeight),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Tokens.space4,
+                  vertical: Tokens.space2,
                 ),
-                Expanded(
-                  child: Text(
-                    date == null
-                        ? _t('Choose a date', 'तारीख चुनें')
-                        : Fmt.dateFull(date),
-                    style: text.bodyMedium,
-                  ),
-                ),
-                if (recorded != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        recorded
-                            ? _t('Already marked', 'पहले से दर्ज')
-                            : _t('Present', 'उपस्थित'),
-                        style: text.labelLarge?.copyWith(color: colors.primary),
-                      ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.calendar_today_outlined, size: 18),
+                  const SizedBox(width: Tokens.space2),
+                  Expanded(
+                    child: Text(
+                      date == null
+                          ? _t('Choose a date', 'तारीख चुनें')
+                          : Fmt.dateFull(date),
                     ),
-                  )
-                else if (_saving)
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else if (date != null)
-                  IconButton.filled(
-                    tooltip: _t('Mark present', 'उपस्थिति दर्ज करें'),
-                    onPressed: _mark,
-                    icon: const Icon(Icons.check_rounded),
                   ),
-              ],
+                  const SizedBox(width: Tokens.space2),
+                  const Icon(Icons.expand_more_rounded, size: 20),
+                ],
+              ),
             ),
+            if (recorded != null) ...[
+              const SizedBox(height: Tokens.space3),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  recorded
+                      ? _t('Already marked', 'पहले से दर्ज')
+                      : _t('Present', 'उपस्थित'),
+                  style: text.labelLarge?.copyWith(color: Tokens.positive),
+                ),
+              ),
+            ] else if (date != null) ...[
+              const SizedBox(height: Tokens.space2),
+              FilledButton.icon(
+                onPressed: _saving ? null : _mark,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(Tokens.controlHeight),
+                ),
+                icon: _saving
+                    ? SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      )
+                    : const Icon(Icons.check_rounded, size: 20),
+                label: Text(
+                  _saving
+                      ? _t('Saving attendance…', 'उपस्थिति सहेज रहे हैं…')
+                      : _t('Mark present', 'उपस्थिति दर्ज करें'),
+                ),
+              ),
+            ],
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),

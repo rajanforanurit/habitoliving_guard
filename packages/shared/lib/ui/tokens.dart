@@ -118,8 +118,8 @@ class Tokens {
   static const double gutterWide = 24;
 
   // -------------------------------------------------------------- type scale
-  static const String fontFamily = 'InstrumentSans';
-  static const String fontFamilyFigure = 'PlusJakartaSans';
+  static const String fontFamily = 'Inter';
+  static const String fontFamilyFigure = 'Inter';
 
   /// Pass codes, references and invoice numbers. A platform monospace: no mono
   /// face is vendored, and the system one is the right default for codes.
@@ -212,20 +212,20 @@ class Palette {
   final Color neutralTagTint;
 
   static const Palette light = Palette(
-    background: Color(0xFFFBFAF8),
+    background: Color(0xFFF3F3F3),
     surface: Color(0xFFFFFFFF),
-    surfaceAlt: Color(0xFFF5F3F0),
-    surfaceSunken: Color(0xFFEFEDE9),
-    ink: Color(0xFF141B19),
-    inkMuted: Color(0xFF4A534F),
-    inkFaint: Color(0xFF5A625E),
-    line: Color(0xFFE3DFD9),
-    lineStrong: Color(0xFFCFCAC2),
-    accent: Color(0xFF0E6B52),
-    accentHover: Color(0xFF0B5844),
-    accentPressed: Color(0xFF084535),
+    surfaceAlt: Color(0xFFEAEAEA),
+    surfaceSunken: Color(0xFFE3E5E4),
+    ink: Color(0xFF111313),
+    inkMuted: Color(0xFF515654),
+    inkFaint: Color(0xFF646865),
+    line: Color(0xFFDEDEDE),
+    lineStrong: Color(0xFFC6C9C7),
+    accent: Color(0xFF14191D),
+    accentHover: Color(0xFF303638),
+    accentPressed: Color(0xFF111416),
     accentOn: Color(0xFFFFFFFF),
-    accentTint: Color(0xFFE7F1EC),
+    accentTint: Color(0xFFE4EEE8),
     positive: Color(0xFF1C7A54),
     positiveTint: Color(0xFFE5F3EC),
     warning: Color(0xFF855507),
@@ -234,34 +234,34 @@ class Palette {
     dangerTint: Color(0xFFFCEBE9),
     info: Color(0xFF27568F),
     infoTint: Color(0xFFE8EFF8),
-    neutralTag: Color(0xFF4A534F),
-    neutralTagTint: Color(0xFFEFEDE9),
+    neutralTag: Color(0xFF515654),
+    neutralTagTint: Color(0xFFE3E5E4),
   );
 
   static const Palette dark = Palette(
-    background: Color(0xFF101413),
-    surface: Color(0xFF161B1A),
-    surfaceAlt: Color(0xFF1E2423),
-    surfaceSunken: Color(0xFF0B0F0E),
-    ink: Color(0xFFF2F0EC),
+    background: Color(0xFF141617),
+    surface: Color(0xFF202324),
+    surfaceAlt: Color(0xFF2A2D2E),
+    surfaceSunken: Color(0xFF101213),
+    ink: Color(0xFFF4F5F4),
     inkMuted: Color(0xFFB4BAB6),
     inkFaint: Color(0xFF9AA29C),
     line: Color(0xFF2A302E),
     lineStrong: Color(0xFF3B423F),
-    accent: Color(0xFF5BC9A5),
-    accentHover: Color(0xFF74D6B6),
-    accentPressed: Color(0xFF46B48F),
+    accent: Color(0xFFE8ECE9),
+    accentHover: Color(0xFFFFFFFF),
+    accentPressed: Color(0xFFCFD4D0),
     accentOn: Color(0xFF07120E),
-    accentTint: Color(0xFF14312A),
+    accentTint: Color(0xFF263B32),
     positive: Color(0xFF6FC3A0),
     positiveTint: Color(0xFF16302A),
-    warning: Color(0xFFD9A441),
+    warning: Color(0xFFE0AE4C),
     warningTint: Color(0xFF2E2517),
     danger: Color(0xFFF2837B),
     dangerTint: Color(0xFF351B1A),
     info: Color(0xFF7FB2E8),
     infoTint: Color(0xFF17253A),
-    neutralTag: Color(0xFFB4BAB6),
-    neutralTagTint: Color(0xFF242A28),
+    neutralTag: Color(0xFFA9BBBA),
+    neutralTagTint: Color(0xFF1F2B2C),
   );
 }

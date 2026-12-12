@@ -8,6 +8,7 @@ import 'package:habitoliving_shared/services/format.dart';
 import 'package:habitoliving_shared/ui/icons.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
 import 'package:habitoliving_shared/ui/widgets/app_scaffold.dart';
+import 'package:habitoliving_shared/ui/widgets/authed_image.dart';
 import 'package:habitoliving_shared/ui/widgets/status.dart';
 import '../widgets/paged_list.dart';
 import 'gate_flows.dart';
@@ -285,6 +286,40 @@ class _DeliveryRowState extends State<_DeliveryRow> {
               color: Tokens.inkFaint,
             ),
           ),
+          if (d.photoFileId != null ||
+              d.agentMobile != null ||
+              (d.agentName != null && d.agentName != d.courier)) ...[
+            const SizedBox(height: Tokens.space2),
+            Row(
+              children: [
+                if (d.photoFileId case final photo?) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(Tokens.radiusSm),
+                    child: AuthedImage(
+                      fileId: photo,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(width: Tokens.space3),
+                ],
+                Expanded(
+                  child: Text(
+                    [
+                      if (d.agentName != null && d.agentName != d.courier)
+                        d.agentName!,
+                      if (d.agentMobile != null) Fmt.phone(d.agentMobile),
+                    ].join(' · '),
+                    style: TextStyle(
+                      fontSize: Tokens.typeSm,
+                      color: Tokens.inkMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (d.note != null) ...[
             SizedBox(height: Tokens.space2),
             Text(

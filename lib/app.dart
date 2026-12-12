@@ -157,8 +157,24 @@ class _HabitoAppState extends State<HabitoApp> {
           ? Tokens.backgroundDark
           : Tokens.background,
       colorScheme: base.colorScheme.copyWith(
-        primary: isDark ? Tokens.accentDark : Tokens.accent,
-        surface: isDark ? Tokens.surfaceDark : Tokens.surface,
+        primary: Tokens.accent,
+        onPrimary: Tokens.accentOn,
+        primaryContainer: Tokens.accentTint,
+        onPrimaryContainer: Tokens.ink,
+        secondaryContainer: Tokens.accentTint,
+        onSecondaryContainer: Tokens.ink,
+        surface: Tokens.surface,
+        onSurface: Tokens.ink,
+        onSurfaceVariant: Tokens.inkMuted,
+        surfaceContainerLow: Tokens.surface,
+        surfaceContainer: Tokens.surfaceAlt,
+        surfaceContainerHigh: Tokens.surfaceAlt,
+        surfaceContainerHighest: Tokens.surfaceSunken,
+        outline: Tokens.lineStrong,
+        outlineVariant: Tokens.line,
+        error: Tokens.danger,
+        errorContainer: Tokens.dangerTint,
+        surfaceTint: Colors.transparent,
       ),
       splashFactory: InkSparkle.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -171,13 +187,17 @@ class _HabitoAppState extends State<HabitoApp> {
 
   /// Multiplies every style that declares a size by [factor].
   ///
-  /// Styles with no size are returned untouched rather than crashing the
-  /// theme, which is what `TextTheme.apply` does with them.
+  /// Every style picks up the Habito font, including styles with no explicit size.
   static TextTheme _scaleText(TextTheme theme, double factor) {
-    TextStyle? scale(TextStyle? style) =>
-        (style == null || style.fontSize == null)
-        ? style
-        : style.copyWith(fontSize: style.fontSize! * factor);
+    TextStyle? scale(TextStyle? style) {
+      if (style == null) return null;
+      final size = style.fontSize;
+      return style.copyWith(
+        fontFamily: Tokens.fontFamily,
+        fontSize: size == null ? null : size * factor,
+      );
+    }
+
     return theme.copyWith(
       displayLarge: scale(theme.displayLarge),
       displayMedium: scale(theme.displayMedium),
@@ -220,7 +240,7 @@ void showMessage(BuildContext context, String message, {bool error = false}) {
       content: Text(
         message,
         style: TextStyle(
-          fontFamily: 'InstrumentSans',
+          fontFamily: Tokens.fontFamily,
           fontSize: 14,
           color: Tokens.ink,
         ),
@@ -255,7 +275,7 @@ Future<bool> confirmDialog(
       title: Text(
         title,
         style: TextStyle(
-          fontFamily: 'InstrumentSans',
+          fontFamily: Tokens.fontFamily,
           fontSize: Tokens.typeMd,
           fontWeight: FontWeight.w600,
           color: Tokens.ink,
@@ -264,7 +284,7 @@ Future<bool> confirmDialog(
       content: Text(
         message,
         style: TextStyle(
-          fontFamily: 'InstrumentSans',
+          fontFamily: Tokens.fontFamily,
           fontSize: Tokens.typeSm,
           height: 1.45,
           color: Tokens.inkMuted,

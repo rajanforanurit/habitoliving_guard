@@ -41,6 +41,9 @@ flutter:
     - assets/fonts/
 
   fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Variable.ttf
     - family: InstrumentSans
       fonts:
         - asset: assets/fonts/InstrumentSans-Regular.ttf

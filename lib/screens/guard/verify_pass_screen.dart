@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:habitoliving_shared/ui/tokens.dart';
 
 import 'tower_flat_selector.dart';
 
@@ -46,12 +47,12 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
 
   Widget _tab(String label, IconData icon, bool scan) {
     final selected = _scan == scan;
-    final color = selected ? Colors.white : GateStyle.green;
+    final color = selected ? Tokens.accentOn : GateStyle.green;
     return Expanded(
       child: GateTile(
         selected: selected,
         radius: 14,
-        color: selected ? GateStyle.green : GateStyle.sand,
+        color: selected ? Tokens.accent : GateStyle.sand,
         onTap: widget.isVerifying ? null : () => setState(() => _scan = scan),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 47),
@@ -96,7 +97,7 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
             height: 64,
             child: Center(
               child: erase
-                  ? const Icon(
+                  ? Icon(
                       Icons.backspace_outlined,
                       color: GateStyle.green,
                       size: 32.2,
@@ -105,7 +106,7 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: GateStyle.green,
                           fontSize: 36.8,
                           height: 1,
@@ -148,10 +149,7 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                         'निवासी से 6 अंकों का कोड पूछें या QR स्कैन करें',
                       ),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: GateStyle.muted,
-                        fontSize: 13.8,
-                      ),
+                      style: TextStyle(color: GateStyle.muted, fontSize: 13.8),
                     ),
                     const SizedBox(height: 18),
                     DecoratedBox(
@@ -255,7 +253,7 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                                             fit: BoxFit.scaleDown,
                                             child: Text(
                                               i < _code.length ? _code[i] : '',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 color: GateStyle.green,
                                                 fontWeight: FontWeight.w900,
                                                 fontSize: 35,
@@ -312,13 +310,13 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.qr_code_scanner_rounded,
                               size: 44.2,
                               color: GateStyle.green,
                             ),
                             const SizedBox(width: 10),
-                            const SizedBox(
+                            SizedBox(
                               height: 43,
                               child: VerticalDivider(
                                 width: 1,
@@ -332,7 +330,7 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                                 children: [
                                   Text(
                                     t('Have a QR pass?', 'QR पास है?'),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: GateStyle.green,
                                       fontSize: 14.7,
                                       fontWeight: FontWeight.w800,
@@ -343,14 +341,12 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                                       "Tap 'QR Scan Camera' above",
                                       'ऊपर कैमरे से QR स्कैन चुनें',
                                     ),
-                                    style: const TextStyle(
-                                      color: GateStyle.ink,
-                                    ),
+                                    style: TextStyle(color: GateStyle.ink),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.mobile_friendly_rounded,
                               size: 27.6,
                               color: GateStyle.green,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:habitoliving_shared/models/admin.dart';
 import 'package:habitoliving_shared/services/format.dart';
 import 'package:habitoliving_shared/ui/widgets/authed_image.dart';
+import '../calls/call_contacts_screen.dart';
 import 'maid_attendance_screen.dart';
 import 'register_delivery_screen.dart';
 import 'register_visitor_screen.dart';
@@ -28,6 +29,7 @@ class GateHomeScreen extends StatelessWidget {
     this.onVerifyPass,
     this.onDelivery,
     this.onMaidAttendance,
+    this.onCall,
     this.onNotifications,
     this.onProfile,
     this.embedded = false,
@@ -51,6 +53,7 @@ class GateHomeScreen extends StatelessWidget {
 
   /// Opens the attendance form from the gate action grid.
   final VoidCallback? onMaidAttendance;
+  final VoidCallback? onCall;
   final VoidCallback? onNotifications;
   final VoidCallback? onProfile;
 
@@ -103,7 +106,7 @@ class GateHomeScreen extends StatelessWidget {
                 ),
                 _Action(
                   label: t('Verify Pass', 'पास जाँचें'),
-                  symbol: const Row(
+                  symbol: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.qr_code_scanner_rounded, size: 40),
@@ -142,6 +145,18 @@ class GateHomeScreen extends StatelessWidget {
                       () => open(const MaidAttendanceScreen()),
                 ),
               ],
+            ),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: onCall ?? () => open(const CallContactsScreen()),
+              icon: Icon(Icons.phone_outlined, color: GateStyle.green),
+              label: Text(t('Call', 'कॉल करें')),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                backgroundColor: GateStyle.sand,
+                foregroundColor: GateStyle.ink,
+                side: BorderSide(color: GateStyle.line),
+              ),
             ),
             const SizedBox(height: 18),
             _RecentActivity(activities: activities, language: hindi),
@@ -196,7 +211,7 @@ class _Header extends StatelessWidget {
                 name == 'Ramesh' ? gateText(hindi, name, 'रमेश') : name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18.4,
                   height: 1.15,
                   color: GateStyle.green,
@@ -210,7 +225,7 @@ class _Header extends StatelessWidget {
                     society.trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.4,
                       height: 1.2,
                       color: GateStyle.muted,
@@ -256,7 +271,7 @@ class _GuardAvatar extends StatelessWidget {
       color: GateStyle.mint,
       child: Text(
         Fmt.initials(name).isEmpty ? '?' : Fmt.initials(name),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15.4,
           color: GateStyle.green,
           fontWeight: FontWeight.w800,
@@ -268,7 +283,7 @@ class _GuardAvatar extends StatelessWidget {
       label: 'Your profile',
       child: Material(
         color: GateStyle.mint,
-        shape: const CircleBorder(side: BorderSide(color: GateStyle.line)),
+        shape: CircleBorder(side: BorderSide(color: GateStyle.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -302,7 +317,7 @@ class _RoundButton extends StatelessWidget {
     label: tooltip,
     child: Material(
       color: GateStyle.sand,
-      shape: const CircleBorder(side: BorderSide(color: GateStyle.line)),
+      shape: CircleBorder(side: BorderSide(color: GateStyle.line)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -337,16 +352,12 @@ class _RecentActivity extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.history_rounded,
-                size: 19,
-                color: GateStyle.green,
-              ),
+              Icon(Icons.history_rounded, size: 19, color: GateStyle.green),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   gateText(language, 'Recent Activity', 'हाल की गतिविधि'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: GateStyle.green,
                     fontSize: 15.6,
                     fontWeight: FontWeight.w800,
@@ -356,7 +367,7 @@ class _RecentActivity extends StatelessWidget {
               if (activities.isNotEmpty)
                 Text(
                   '${activities.length}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: GateStyle.muted,
                     fontSize: 12.4,
                     fontWeight: FontWeight.w700,
@@ -374,7 +385,7 @@ class _RecentActivity extends StatelessWidget {
                   'Nothing at the gate yet.',
                   'अभी गेट पर कुछ नहीं हुआ।',
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   color: GateStyle.muted,
                   fontSize: 13.4,
                   height: 1.35,
@@ -383,7 +394,7 @@ class _RecentActivity extends StatelessWidget {
             )
           else
             for (var i = 0; i < activities.length; i++) ...[
-              if (i > 0) const Divider(height: 1, color: GateStyle.line),
+              if (i > 0) Divider(height: 1, color: GateStyle.line),
               _ActivityRow(activity: activities[i], language: language),
             ],
         ],
@@ -418,7 +429,7 @@ class _ActivityRow extends StatelessWidget {
                 if (activity.attendanceDate != null)
                   Fmt.date(activity.attendanceDate),
               ].join(' · '),
-              style: const TextStyle(
+              style: TextStyle(
                 color: GateStyle.ink,
                 fontSize: 13.2,
                 height: 1.3,
@@ -432,7 +443,7 @@ class _ActivityRow extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               Fmt.relative(activity.at),
-              style: const TextStyle(color: GateStyle.muted, fontSize: 11.2),
+              style: TextStyle(color: GateStyle.muted, fontSize: 11.2),
             ),
           ],
         ],
@@ -476,7 +487,7 @@ class _Action extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: IconTheme(
-                data: const IconThemeData(color: GateStyle.green),
+                data: IconThemeData(color: GateStyle.green),
                 child: symbol,
               ),
             ),
@@ -488,7 +499,7 @@ class _Action extends StatelessWidget {
                 child: Text(
                   label,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15.2,
                     height: 1.1,
                     color: GateStyle.ink,

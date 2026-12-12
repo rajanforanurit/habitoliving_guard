@@ -7,6 +7,7 @@ class CallContact {
     required this.role,
     this.label,
     this.avatarFileId,
+    this.phone,
   });
 
   factory CallContact.fromJson(Map<String, dynamic> json) => CallContact(
@@ -14,13 +15,14 @@ class CallContact {
     name: asString(json['name'], fallback: 'User'),
     role: asString(json['role'], fallback: 'RESIDENT'),
     label: asStringOrNull(json['label']),
+    phone: asStringOrNull(json['phone']),
     avatarFileId: _photoId(json, const ['avatarFileId', 'photoFileId']),
   );
 
   final String userId;
   final String name;
 
-  /// `RESIDENT`, `GUARD` or `SOCIETY_ADMIN`.
+  /// App role or phone-only staff category.
   final String role;
 
   /// Flat for residents, gate for guards, designation for admins.
@@ -28,6 +30,7 @@ class CallContact {
 
   /// Profile photo (uploaded file id), when the backend sends one.
   final String? avatarFileId;
+  final String? phone;
 
   String get roleLabel => switch (role) {
     'RESIDENT' => 'Resident',

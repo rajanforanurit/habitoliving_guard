@@ -10,7 +10,9 @@ import 'tower_flat_selector.dart';
 
 /// Takes a still photo inside the guard activity so the form stays mounted.
 class VisitorCameraScreen extends StatefulWidget {
-  const VisitorCameraScreen({super.key});
+  const VisitorCameraScreen({super.key, this.deliveryPhoto = false});
+
+  final bool deliveryPhoto;
 
   @override
   State<VisitorCameraScreen> createState() => _VisitorCameraScreenState();
@@ -192,7 +194,9 @@ class _VisitorCameraScreenState extends State<VisitorCameraScreen>
             Padding(
               padding: const EdgeInsets.fromLTRB(5, 6, 16, 5),
               child: GateHeader(
-                title: gateText(hindi, 'Visitor photo', 'आगंतुक की फ़ोटो'),
+                title: widget.deliveryPhoto
+                    ? gateText(hindi, 'Delivery photo', 'डिलीवरी की फ़ोटो')
+                    : gateText(hindi, 'Visitor photo', 'आगंतुक की फ़ोटो'),
                 language: gateIsHindi,
               ),
             ),
@@ -222,7 +226,7 @@ class _VisitorCameraScreenState extends State<VisitorCameraScreen>
                   ),
                 ),
                 (_, final camera?, _) => Center(child: CameraPreview(camera)),
-                _ => const Center(
+                _ => Center(
                   child: CircularProgressIndicator(color: GateStyle.green),
                 ),
               },

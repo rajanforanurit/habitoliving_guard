@@ -74,106 +74,83 @@ class _GuardMoreTabState extends State<GuardMoreTab> {
 /// Callers own the scroll view and its padding, so this can sit under a profile
 /// card or on its own.
 class GuardMoreList extends StatelessWidget {
-  const GuardMoreList({super.key});
+  const GuardMoreList({super.key, this.showSettings = true});
+
+  final bool showSettings;
 
   @override
   Widget build(BuildContext context) {
-    void go(Widget screen) =>
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    ListRow link(
+      String title,
+      IconData icon,
+      Widget page, {
+      String? subtitle,
+    }) => ListRow(
+      title: title,
+      subtitle: subtitle,
+      icon: icon,
+      showChevron: true,
+      onTap: () => Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => page)),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionLabel('At the gate'),
-        const SizedBox(height: Tokens.space2),
-        Panel(
-          child: Column(
-            children: [
-              ListRow(
-                title: 'Emergency numbers',
-                subtitle: 'One tap to call',
-                icon: Icons2.emergency,
-                onTap: () => go(const EmergencyScreen()),
-              ),
-              const Hairline(),
-              ListRow(
-                title: 'Emergency entry',
-                icon: Icons2.gate,
-                onTap: () => go(const EmergencyEntryScreen()),
-              ),
-              const Hairline(),
-              ListRow(
-                title: 'Domestic help',
-                icon: Icons2.community,
-                onTap: () => go(const DomesticHelpScreen()),
-              ),
-              const Hairline(),
-              ListRow(
-                title: 'Helpdesk directory',
-                icon: Icons2.phone,
-                onTap: () => go(const GuardHelpdeskScreen()),
-              ),
-              const Hairline(),
-              ListRow(
-                title: 'In-app calls',
-                icon: Icons2.phone,
-                onTap: () => go(const CallContactsScreen()),
-              ),
-              const Hairline(),
-              ListRow(
-                title: 'Deliveries',
-                subtitle: 'The full gate register',
-                icon: Icons2.deliveries,
-                onTap: () => go(const DeliveriesTab()),
-              ),
-              const Hairline(),
-              ListRow(
-                title: 'Active alerts',
-                subtitle: 'Panic alerts and incidents',
-                icon: Icons2.incidents,
-                onTap: () => go(const AlertsTab()),
-              ),
-              const Hairline(),
-              ListRow(
-                title: 'Lost & found',
-                subtitle: 'Parcels, keys and valuables handed in',
-                icon: Icons2.lostFound,
-                onTap: () => go(const LostFoundScreen()),
-              ),
-              const Hairline(),
-              ListRow(
-                title: 'Notifications',
-                subtitle: 'Approvals, alerts and handovers',
-                icon: Icons2.notifications,
-                onTap: () => go(const NotificationsInboxScreen()),
-              ),
-            ],
+        _section('Safety', [
+          link('Emergency numbers', Icons2.emergency, const EmergencyScreen()),
+          link('Emergency entry', Icons2.gate, const EmergencyEntryScreen()),
+          link('Active alerts', Icons2.incidents, const AlertsTab()),
+        ]),
+        _section('Gate operations', [
+          link('Deliveries', Icons2.deliveries, const DeliveriesTab()),
+          link('Domestic help', Icons2.community, const DomesticHelpScreen()),
+          link('Shift log', Icons2.audit, const LogTab()),
+          link('Lost & found', Icons2.lostFound, const LostFoundScreen()),
+        ]),
+        _section('Contacts and updates', [
+          link('In-app calls', Icons2.phone, const CallContactsScreen()),
+          link(
+            'Helpdesk directory',
+            Icons2.directory,
+            const GuardHelpdeskScreen(),
           ),
-        ),
-        const SectionLabel('Account'),
+          link(
+            'Notifications',
+            Icons2.notifications,
+            const NotificationsInboxScreen(),
+          ),
+        ]),
+        if (showSettings)
+          _section('Account', [
+            link('Settings', Icons2.settings, const SettingsScreen()),
+          ]),
+      ],
+    );
+  }
+
+  Widget _section(String title, List<Widget> rows) => Padding(
+    padding: const EdgeInsets.only(top: Tokens.space4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionLabel(title),
         const SizedBox(height: Tokens.space2),
         Panel(
+          color: Tokens.surface,
           child: Column(
             children: [
-              ListRow(
-                title: 'Shift log',
-                subtitle: 'Everyone inside, expected and turned away',
-                icon: Icons2.gate,
-                onTap: () => go(const LogTab()),
-              ),
-              const Hairline(),
-              ListRow(
-                title: 'Settings',
-                subtitle: 'Theme, notifications and security',
-                icon: Icons2.settings,
-                onTap: () => go(const SettingsScreen()),
-              ),
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) const Hairline(),
+                rows[i],
+              ],
             ],
           ),
         ),
       ],
-    );
-  }
+    ),
+  );
 }
 
 class _ProfileCard extends StatelessWidget {

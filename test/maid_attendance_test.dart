@@ -75,14 +75,21 @@ void main() {
     expect(find.text('Mina Sharma'), findsOneWidget);
     expect(find.text('Cleaning'), findsOneWidget);
     expect(find.byTooltip('Add maid'), findsOneWidget);
-    expect(find.byTooltip('Mark present'), findsNothing);
+    expect(find.text('Mark present'), findsNothing);
 
-    await tester.tap(find.byTooltip('Select attendance date'));
+    await tester.tap(find.text('Choose a date'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('8'));
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Mark present'));
+    expect(api.submitted, isEmpty);
+    expect(find.widgetWithText(FilledButton, 'Mark present'), findsOneWidget);
+    await tester.tap(find.text('8 Nov 2026'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark present'));
     await tester.pumpAndSettle();
 
     expect(api.submitted, [('maid-1', '2026-11-08')]);

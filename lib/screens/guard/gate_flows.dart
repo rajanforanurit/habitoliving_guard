@@ -293,6 +293,8 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
   SocietyPropertyInfo? _directory;
   Object? _error;
   bool _busy = false;
+  PickedFile? _photo;
+  String? _uploadedPhotoId;
 
   @override
   void initState() {
@@ -314,6 +316,28 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
     }
   }
 
+  Future<ImageProvider<Object>?> _capture() async {
+    final picked = await Navigator.of(context).push<PickedFile>(
+      MaterialPageRoute(
+        builder: (_) => const VisitorCameraScreen(deliveryPhoto: true),
+      ),
+    );
+    if (!mounted || picked == null) return null;
+    var photo = picked;
+    try {
+      photo = await AppServices.instance.media.compressForUpload(picked);
+    } on Exception {
+      // The original is usable when it already fits the upload limit.
+    }
+    if (!mounted) return null;
+    if (photo.tooLarge) {
+      throw MediaException('The photo is too large. Please retake it.');
+    }
+    _photo = photo;
+    _uploadedPhotoId = null;
+    return MemoryImage(photo.bytes);
+  }
+
   Future<void> _submit(DeliverySubmission submission) async {
     if (_busy) return;
     final company = submission.brand == DeliveryBrand.other
@@ -330,10 +354,20 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
     setState(() => _busy = true);
     try {
       final flatId = await resolveGateFlatId(_directory!, submission.flat);
+      if (_photo case final photo?) {
+        _uploadedPhotoId ??= await AppServices.instance.media.upload(
+          photo,
+          purpose: UploadPurpose.visitor,
+          visibility: 'PRIVATE',
+        );
+      }
+      if (!mounted) return;
       final delivery = await AppServices.instance.guard.registerDelivery(
         flatId: flatId,
         company: company,
-        agentName: company,
+        agentName: submission.agentName,
+        agentMobile: submission.agentMobile,
+        photoFileId: _uploadedPhotoId,
         deliveryType: _deliveryType(submission.category),
       );
       if (!mounted) return;
@@ -378,6 +412,7 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
       language: gateIsHindi,
       isSubmitting: _busy,
       onSubmit: _submit,
+      onCapturePhoto: _capture,
     );
   }
 }
@@ -500,7 +535,7 @@ class _VisitorGateActionSheetState extends State<_VisitorGateActionSheet> {
             const SizedBox(height: 18),
             Row(
               children: [
-                const Icon(Icons.verified_rounded, color: GateStyle.green),
+                Icon(Icons.verified_rounded, color: GateStyle.green),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -509,7 +544,7 @@ class _VisitorGateActionSheetState extends State<_VisitorGateActionSheet> {
                               ? 'Pass is valid — already inside'
                               : 'Pass is valid')
                         : visitor.status.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: GateStyle.green,
                       fontSize: 18.4,
                       fontWeight: FontWeight.w800,
@@ -526,7 +561,7 @@ class _VisitorGateActionSheetState extends State<_VisitorGateActionSheet> {
                 if (visitor.purpose != null) visitor.purpose!,
                 if (visitor.phone != null) Fmt.phone(visitor.phone),
               ].join(' · '),
-              style: const TextStyle(color: GateStyle.muted, fontSize: 13.8),
+              style: TextStyle(color: GateStyle.muted, fontSize: 13.8),
             ),
             const SizedBox(height: 20),
             if (canRecord) ...[

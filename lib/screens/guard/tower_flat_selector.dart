@@ -2,19 +2,22 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:habitoliving_shared/ui/tokens.dart';
 
 class GateStyle {
   GateStyle._();
 
-  static const background = Color(0xFFF9F8F5);
-  static const sand = Color(0xFFEFECE6);
-  static const green = Color(0xFF145338);
-  static const ink = Color(0xFF1A241E);
-  static const muted = Color(0xFF505750);
-  static const line = Color(0xFFE2DED6);
-  static const mint = Color(0xFFEBF3EE);
-  static const pink = Color(0xFFFCE8E8);
-  static const red = Color(0xFFC53030);
+  static Color get background => Tokens.background;
+  static Color get sand => Tokens.surfaceAlt;
+  static Color get green => Tokens.palette == Palette.dark
+      ? Tokens.positive
+      : const Color(0xFF10664F);
+  static Color get ink => Tokens.ink;
+  static Color get muted => Tokens.inkMuted;
+  static Color get line => Tokens.line;
+  static Color get mint => Tokens.accentTint;
+  static Color get pink => Tokens.dangerTint;
+  static Color get red => Tokens.danger;
 }
 
 final gateIsHindi = ValueNotifier<bool>(false);
@@ -34,7 +37,7 @@ class GateLanguageButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       backgroundColor: GateStyle.sand,
       foregroundColor: GateStyle.green,
-      side: const BorderSide(color: GateStyle.line),
+      side: BorderSide(color: GateStyle.line),
       textStyle: const TextStyle(fontSize: 13.8, fontWeight: FontWeight.w800),
     ),
     child: const Text('हिंदी / EN'),
@@ -53,13 +56,6 @@ class GatePage extends StatelessWidget {
   final Widget? footer;
   final double maxWidth;
 
-  static final _theme = ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: GateStyle.green),
-    scaffoldBackgroundColor: GateStyle.background,
-    useMaterial3: true,
-    iconTheme: const IconThemeData(size: 22),
-  );
-
   Widget centered(Widget child) => Align(
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
@@ -70,9 +66,17 @@ class GatePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.dark,
+    value: Theme.of(context).brightness == Brightness.dark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark,
     child: Theme(
-      data: _theme,
+      data: ThemeData(
+        colorScheme: Theme.of(context).colorScheme,
+        scaffoldBackgroundColor: Tokens.background,
+        fontFamily: Tokens.fontFamily,
+        useMaterial3: true,
+        iconTheme: const IconThemeData(size: 22),
+      ),
       child: Scaffold(
         body: SafeArea(
           bottom: footer == null,
@@ -109,13 +113,13 @@ class GateHeader extends StatelessWidget {
       IconButton(
         tooltip: gateText(language.value, 'Back', 'वापस'),
         onPressed: onBack ?? () => Navigator.maybePop(context),
-        icon: const Icon(Icons.arrow_back_rounded, color: GateStyle.green),
+        icon: Icon(Icons.arrow_back_rounded, color: GateStyle.green),
       ),
       const SizedBox(width: 8),
       Expanded(
         child: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             color: GateStyle.green,
             fontSize: 24.8,
             height: 1.1,
@@ -152,7 +156,7 @@ class GateSection extends StatelessWidget {
                 if (suffix != null)
                   TextSpan(
                     text: '  ${suffix!}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: GateStyle.muted,
                       fontSize: 12.9,
                       fontWeight: FontWeight.w500,
@@ -160,7 +164,7 @@ class GateSection extends StatelessWidget {
                   ),
               ],
             ),
-            style: const TextStyle(
+            style: TextStyle(
               color: GateStyle.ink,
               fontSize: 16.6,
               fontWeight: FontWeight.w800,
@@ -192,10 +196,10 @@ class GateButton extends StatelessWidget {
     child: FilledButton(
       onPressed: busy ? null : onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: GateStyle.green,
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: GateStyle.green,
-        disabledForegroundColor: Colors.white70,
+        backgroundColor: Tokens.accent,
+        foregroundColor: Tokens.accentOn,
+        disabledBackgroundColor: Tokens.accent,
+        disabledForegroundColor: Tokens.accentOn.withValues(alpha: 0.75),
         minimumSize: const Size(0, 50),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -204,11 +208,11 @@ class GateButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (busy)
-            const SizedBox.square(
+            SizedBox.square(
               dimension: 19,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: Colors.white,
+                color: Tokens.accentOn,
               ),
             )
           else if (icon != null)
@@ -235,7 +239,7 @@ class GateTile extends StatelessWidget {
     super.key,
     required this.child,
     required this.onTap,
-    this.color = GateStyle.sand,
+    this.color,
     this.radius = 16,
     this.selected,
     this.outlined = false,
@@ -243,7 +247,7 @@ class GateTile extends StatelessWidget {
 
   final Widget child;
   final VoidCallback? onTap;
-  final Color color;
+  final Color? color;
   final double radius;
   final bool? selected;
   final bool outlined;
@@ -253,13 +257,13 @@ class GateTile extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
       side: outlined
-          ? const BorderSide(color: GateStyle.green, width: 2)
+          ? BorderSide(color: GateStyle.green, width: 2)
           : BorderSide.none,
     );
     return Semantics(
       selected: selected,
       child: Material(
-        color: color,
+        color: color ?? GateStyle.sand,
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(customBorder: shape, onTap: onTap, child: child),
@@ -369,7 +373,7 @@ class _TowerFlatSelectorState extends State<TowerFlatSelector> {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: GateStyle.ink,
                   fontSize: 13.8,
                   fontWeight: FontWeight.w700,
@@ -419,7 +423,7 @@ class _TowerFlatSelectorState extends State<TowerFlatSelector> {
               Expanded(
                 child: Text(
                   '${towerLabel(tower)}  •  $flatLabel $_flat',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: GateStyle.green,
                     fontWeight: FontWeight.w800,
                   ),
@@ -440,7 +444,7 @@ class _TowerFlatSelectorState extends State<TowerFlatSelector> {
           InputChip(
             label: Text(towerLabel(tower)),
             backgroundColor: GateStyle.mint,
-            labelStyle: const TextStyle(
+            labelStyle: TextStyle(
               color: GateStyle.green,
               fontWeight: FontWeight.w700,
             ),
@@ -507,7 +511,7 @@ class GateStatusMessage extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: GateStyle.ink,
               fontSize: 20.2,
               fontWeight: FontWeight.w800,
@@ -517,7 +521,7 @@ class GateStatusMessage extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: GateStyle.muted,
               fontSize: 13.8,
               height: 1.45,

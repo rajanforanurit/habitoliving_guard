@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app.dart';
 import 'package:habitoliving_shared/models/calls.dart';
@@ -10,6 +11,7 @@ import 'package:habitoliving_shared/services/format.dart';
 import 'package:habitoliving_shared/ui/icons.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
 import 'package:habitoliving_shared/ui/widgets/app_scaffold.dart';
+import 'package:habitoliving_shared/ui/widgets/authed_image.dart';
 import 'package:habitoliving_shared/ui/widgets/primitives.dart';
 import 'package:habitoliving_shared/ui/widgets/status.dart';
 import '../widgets/future_body.dart';
@@ -19,11 +21,7 @@ import '../widgets/future_body.dart';
 export 'package:habitoliving_shared/ui/widgets/call_ui.dart'
     show CallScreen, IncomingCallOverlay;
 
-/// Who the signed-in user may call, and their recent calls.
-///
-/// The list comes from the backend, which only returns people in the same
-/// society whom this role is allowed to call. Phone numbers are never shown:
-/// the call goes through the app.
+/// Society call directory and recent calls.
 class CallContactsScreen extends StatefulWidget {
   const CallContactsScreen({super.key});
 
@@ -32,22 +30,36 @@ class CallContactsScreen extends StatefulWidget {
 }
 
 class _CallContactsScreenState extends State<CallContactsScreen> {
-  String _role = '';
+  final _searchController = TextEditingController();
   String _search = '';
-  String _tab = 'people';
+  String _tab = 'staff';
+  bool _showHistory = false;
   Timer? _debounce;
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _call(CallContact c) async {
     try {
-      // The call screen opens by itself once the call is ringing
-      // (IncomingCallOverlay listens to the call state).
-      await AppServices.instance.calls.start(c);
+      if (c.userId.isNotEmpty) {
+        await AppServices.instance.calls.start(c);
+        return;
+      }
+      final phone = c.phone?.replaceAll(RegExp(r'[\s-]'), '') ?? '';
+      final valid = RegExp(r'^\+?[1-9]\d{8,16}$').hasMatch(phone);
+      if (!valid ||
+          !await launchUrl(
+            Uri(scheme: 'tel', path: phone),
+            mode: LaunchMode.externalApplication,
+          )) {
+        if (mounted) {
+          showMessage(context, 'Could not open the phone dialer.', error: true);
+        }
+      }
     } catch (e) {
       if (mounted) {
         showMessage(
@@ -62,54 +74,55 @@ class _CallContactsScreenState extends State<CallContactsScreen> {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: 'Calls',
-      subtitle: 'In-app calls with your society',
+      title: _showHistory ? 'Recent calls' : 'Call',
       fillBody: true,
-      header: Column(
-        children: [
-          FilterChips(
-            options: const [('people', 'People'), ('history', 'Recent')],
-            value: _tab,
-            onChanged: (v) => setState(() => _tab = v),
-          ),
-          if (_tab == 'people') ...[
-            const SizedBox(height: Tokens.space2),
-            SearchField(
-              hint: 'Search by name',
-              onChanged: (v) {
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 350), () {
-                  if (mounted) setState(() => _search = v.trim());
-                });
-              },
-            ),
-            const SizedBox(height: Tokens.space2),
-            FilterChips(
-              options: const [
-                ('', 'Everyone'),
-                ('RESIDENT', 'Residents'),
-                ('GUARD', 'Guards'),
-                ('SOCIETY_ADMIN', 'Admins'),
+      actions: [
+        HeaderAction(
+          icon: _showHistory ? Icons2.directory : Icons2.audit,
+          tooltip: _showHistory ? 'Call directory' : 'Recent calls',
+          onPressed: () => setState(() => _showHistory = !_showHistory),
+        ),
+      ],
+      header: _showHistory
+          ? null
+          : Column(
+              children: [
+                FilterChips(
+                  options: const [
+                    ('staff', 'Staff'),
+                    ('residents', 'Residents'),
+                  ],
+                  value: _tab,
+                  onChanged: (value) => setState(() => _tab = value),
+                ),
+                const SizedBox(height: Tokens.space2),
+                SearchField(
+                  hint: 'Search by name',
+                  controller: _searchController,
+                  onChanged: (value) {
+                    _debounce?.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 350), () {
+                      if (mounted) setState(() => _search = value.trim());
+                    });
+                  },
+                ),
               ],
-              value: _role,
-              onChanged: (v) => setState(() => _role = v),
             ),
-          ],
-        ],
-      ),
-      body: _tab == 'people' ? _people() : _history(),
+      body: _showHistory ? _history() : _people(),
     );
   }
 
   Widget _people() => FutureBody<List<CallContact>>(
-    key: ValueKey('$_role|$_search'),
-    load: () => AppServices.instance.callApi.callContacts(
-      role: _role.isEmpty ? null : _role,
-      search: _search,
-    ),
+    key: ValueKey('$_tab|$_search'),
+    load: () {
+      final api = AppServices.instance.callApi;
+      return _tab == 'staff'
+          ? api.guardStaff(search: _search)
+          : api.callContacts(role: 'RESIDENT', search: _search);
+    },
     emptyIcon: Icons2.phone,
-    emptyTitle: 'No one to call',
-    emptyMessage: 'People in your society who you can call appear here.',
+    emptyTitle: _tab == 'staff' ? 'No staff found' : 'No residents found',
+    emptyMessage: 'Try another name.',
     builder: (context, people, _) => ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: Tokens.space8),
@@ -117,10 +130,25 @@ class _CallContactsScreenState extends State<CallContactsScreen> {
       separatorBuilder: (_, _) => const SizedBox(height: Tokens.space2),
       itemBuilder: (context, i) {
         final p = people[i];
+        final inApp = p.userId.isNotEmpty;
+        final canCall = inApp || p.phone != null;
+        final avatar = InitialsAvatar(name: p.name);
         return Panel(
+          color: Tokens.surface,
           child: Row(
             children: [
-              InitialsAvatar(name: p.name),
+              if (p.avatarFileId case final photo?)
+                ClipOval(
+                  child: AuthedImage(
+                    fileId: photo,
+                    width: 40,
+                    height: 40,
+                    fit: BoxFit.cover,
+                    fallback: avatar,
+                  ),
+                )
+              else
+                avatar,
               const SizedBox(width: Tokens.space4),
               Expanded(
                 child: Column(
@@ -135,7 +163,11 @@ class _CallContactsScreenState extends State<CallContactsScreen> {
                       ),
                     ),
                     Text(
-                      [p.roleLabel, if (p.label != null) p.label!].join(' · '),
+                      [
+                        p.roleLabel,
+                        if (p.label != null && p.label != p.roleLabel) p.label!,
+                        if (!inApp) canCall ? 'Phone call' : 'No phone number',
+                      ].join(' · '),
                       style: TextStyle(
                         fontFamily: Tokens.fontFamily,
                         fontSize: Tokens.typeSm,
@@ -146,17 +178,13 @@ class _CallContactsScreenState extends State<CallContactsScreen> {
                 ),
               ),
               IconButton.filled(
-                tooltip: 'Call ${p.name}',
+                tooltip: inApp ? 'Call ${p.name} in Habito' : 'Dial ${p.name}',
                 style: IconButton.styleFrom(
-                  backgroundColor: Tokens.positive,
-                  foregroundColor: Colors.white,
+                  backgroundColor: Tokens.accent,
+                  foregroundColor: Tokens.accentOn,
                 ),
-                icon: const AppIcon(
-                  Icons2.phone,
-                  size: IconSize.row,
-                  color: Colors.white,
-                ),
-                onPressed: () => _call(p),
+                icon: Icon(Icons2.phone, size: IconSize.row),
+                onPressed: canCall ? () => _call(p) : null,
               ),
             ],
           ),

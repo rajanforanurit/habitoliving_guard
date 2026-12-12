@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:habitoliving_shared/ui/tokens.dart';
 import 'package:habitoliving_shared/services/media_service.dart';
 
 import 'tower_flat_selector.dart';
@@ -152,7 +153,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
   InputDecoration _field(String label, IconData icon, {bool hint = false}) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: GateStyle.line),
+      borderSide: BorderSide(color: GateStyle.line),
     );
     return InputDecoration(
       hintText: hint ? label : null,
@@ -161,7 +162,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: GateStyle.green, width: 1.5),
+        borderSide: BorderSide(color: GateStyle.green, width: 1.5),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     );
@@ -192,7 +193,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
-                    const Divider(color: GateStyle.line, height: 15),
+                    Divider(color: GateStyle.line, height: 15),
                     GateSection(
                       Icons.apartment_rounded,
                       t('Select Tower & Flat', 'टावर और फ़्लैट चुनें'),
@@ -205,14 +206,14 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                         _flat = flat;
                       }),
                     ),
-                    const Divider(color: GateStyle.line, height: 28),
+                    Divider(color: GateStyle.line, height: 28),
                     GateSection(
                       Icons.photo_camera_rounded,
                       t('Visitor Photo', 'आगंतुक की फ़ोटो'),
                       suffix: required,
                     ),
                     _photoCard(hindi),
-                    const Divider(color: GateStyle.line, height: 27),
+                    Divider(color: GateStyle.line, height: 27),
                     GateSection(
                       Icons.person_rounded,
                       t('Visitor Name', 'आगंतुक का नाम'),
@@ -232,7 +233,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                         hint: true,
                       ),
                     ),
-                    const Divider(color: GateStyle.line, height: 27),
+                    Divider(color: GateStyle.line, height: 27),
                     GateSection(
                       Icons.sell_rounded,
                       t('Purpose', 'आने का कारण'),
@@ -245,7 +246,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                           _purposeChip(purpose, hindi),
                       ],
                     ),
-                    const Divider(color: GateStyle.line, height: 18),
+                    Divider(color: GateStyle.line, height: 18),
                     InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () {
@@ -275,7 +276,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                                         'Add phone or vehicle number (optional)',
                                         'फ़ोन या गाड़ी नंबर जोड़ें (वैकल्पिक)',
                                       ),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: GateStyle.green,
                                   decoration: TextDecoration.underline,
                                   fontWeight: FontWeight.w700,
@@ -327,7 +328,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                             : const SizedBox.shrink(),
                       ),
                     ),
-                    const Divider(color: GateStyle.line, height: 15),
+                    Divider(color: GateStyle.line, height: 15),
                   ],
                 ),
               ),
@@ -351,10 +352,10 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
 
   Widget _purposeChip(VisitorPurpose purpose, bool hindi) {
     final selected = _purpose == purpose;
-    final color = selected ? Colors.white : GateStyle.ink;
+    final color = selected ? Tokens.accentOn : GateStyle.ink;
     return GateTile(
       selected: selected,
-      color: selected ? GateStyle.green : GateStyle.sand,
+      color: selected ? Tokens.accent : GateStyle.sand,
       onTap: () => setState(() => _purpose = purpose),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 45),
@@ -398,7 +399,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
             'आगंतुक की फ़ोटो लेने के लिए टैप करें',
           );
     return CustomPaint(
-      foregroundPainter: const _DashedBorder(),
+      foregroundPainter: _DashedBorder(GateStyle.green),
       child: GateTile(
         color: GateStyle.mint,
         onTap: _capturing || widget.isSubmitting ? null : _capture,
@@ -419,7 +420,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 23),
                 child: _capturing
-                    ? const SizedBox.square(
+                    ? SizedBox.square(
                         dimension: 66,
                         child: Center(
                           child: CircularProgressIndicator(
@@ -442,7 +443,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                     ? gateText(hindi, 'Opening camera…', 'कैमरा खुल रहा है…')
                     : label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   color: GateStyle.green,
                   fontSize: 17.5,
                   fontWeight: FontWeight.w900,
@@ -457,7 +458,9 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
 }
 
 class _DashedBorder extends CustomPainter {
-  const _DashedBorder();
+  const _DashedBorder(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -469,7 +472,7 @@ class _DashedBorder extends CustomPainter {
         ),
       );
     final paint = Paint()
-      ..color = GateStyle.green
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4;
     for (final metric in outline.computeMetrics()) {
@@ -483,5 +486,6 @@ class _DashedBorder extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DashedBorder oldDelegate) => false;
+  bool shouldRepaint(covariant _DashedBorder oldDelegate) =>
+      color != oldDelegate.color;
 }

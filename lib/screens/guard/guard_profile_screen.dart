@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:habitoliving_shared/models/json.dart';
 import 'package:habitoliving_shared/services/app_services.dart';
+import 'package:habitoliving_shared/services/format.dart';
 import 'package:habitoliving_shared/ui/icons.dart';
-import 'package:habitoliving_shared/ui/spacing.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
 import 'package:habitoliving_shared/ui/widgets/app_scaffold.dart';
 import 'package:habitoliving_shared/ui/widgets/authed_image.dart';
@@ -11,6 +11,7 @@ import 'package:habitoliving_shared/ui/widgets/primitives.dart';
 import 'guard_more_tab.dart';
 import '../profile_edit_screen.dart';
 import '../root_shell.dart';
+import '../settings_screen.dart';
 
 /// The guard's own profile.
 ///
@@ -61,42 +62,36 @@ class _GuardProfileScreenState extends State<GuardProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final session = AppServices.instance.session;
+    final user = session.identity?.user;
     return AppScaffold(
       title: 'Profile',
-      subtitle: session.societyName,
-      body: ListView(
-        padding: const EdgeInsets.only(
-          left: Tokens.gutter,
-          right: Tokens.gutter,
-          bottom: kScreenBottomPadding,
-        ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _IdentityCard(
             name: session.displayName,
             society: session.societyName,
+            mobile: user?.mobile,
             avatarFileId: _avatarFileId,
-            onEditPhoto: _editProfile,
-            gate: FutureBuilder<String>(
-              future: _gate,
-              builder: (context, snapshot) => Text(
-                snapshot.data ?? (snapshot.hasError ? 'On duty' : '…'),
-                style: TextStyle(
-                  fontFamily: Tokens.fontFamily,
-                  fontSize: Tokens.typeSm,
-                  color: Tokens.inkMuted,
-                ),
-              ),
-            ),
+            onEdit: _editProfile,
+            gate: _gate,
           ),
+          const SizedBox(height: Tokens.space6),
+          const GuardMoreList(showSettings: false),
+          const SizedBox(height: Tokens.space6),
+          const SectionLabel('Account'),
+          const SizedBox(height: Tokens.space2),
           Panel(
+            color: Tokens.surface,
             child: Column(
               children: [
                 ListRow(
-                  title: 'Edit profile',
-                  subtitle: 'Your name, photo and email',
-                  icon: Icons2.profile,
-                  showChevron: true,
-                  onTap: _editProfile,
+                  title: 'Settings',
+                  subtitle: 'Theme, notifications and security',
+                  icon: Icons2.settings,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                  ),
                 ),
                 const Hairline(),
                 ListRow(
@@ -107,8 +102,6 @@ class _GuardProfileScreenState extends State<GuardProfileScreen> {
               ],
             ),
           ),
-          const SizedBox(height: Tokens.space4),
-          const GuardMoreList(),
         ],
       ),
     );
@@ -119,111 +112,96 @@ class _IdentityCard extends StatelessWidget {
   const _IdentityCard({
     required this.name,
     required this.society,
+    required this.mobile,
     required this.avatarFileId,
-    required this.onEditPhoto,
+    required this.onEdit,
     required this.gate,
   });
 
   final String name;
   final String society;
+  final String? mobile;
   final String? avatarFileId;
-  final VoidCallback onEditPhoto;
-
-  /// The assigned gate, resolved asynchronously by the caller.
-  final Widget gate;
-
-  static const _photoSize = 88.0;
+  final VoidCallback onEdit;
+  final Future<String> gate;
 
   @override
   Widget build(BuildContext context) {
-    final id = avatarFileId?.trim() ?? '';
-    return Padding(
-      padding: EdgeInsets.only(bottom: Tokens.space6),
-      child: Container(
-        padding: EdgeInsets.all(Tokens.space4),
-        decoration: BoxDecoration(
-          color: Tokens.surface,
-          borderRadius: BorderRadius.circular(Tokens.radiusSm),
-          border: Border.all(color: Tokens.line),
-        ),
-        child: Row(
-          children: [
-            Material(
-              color: Tokens.surfaceSunken,
-              shape: CircleBorder(side: BorderSide(color: Tokens.line)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onEditPhoto,
-                child: SizedBox(
-                  width: _photoSize,
-                  height: _photoSize,
-                  child: id.isEmpty
-                      ? Center(
-                          child: Text(
-                            name.trim().isEmpty
-                                ? '?'
-                                : name.trim()[0].toUpperCase(),
-                            style: TextStyle(
-                              fontFamily: Tokens.fontFamilyFigure,
-                              fontSize: Tokens.type2Xl,
-                              fontWeight: FontWeight.w600,
-                              color: Tokens.inkMuted,
-                            ),
-                          ),
-                        )
-                      : AuthedImage(
-                          fileId: id,
-                          width: _photoSize,
-                          height: _photoSize,
-                          fit: BoxFit.cover,
-                          fallback: Center(
-                            child: Text(
-                              name.trim().isEmpty
-                                  ? '?'
-                                  : name.trim()[0].toUpperCase(),
-                              style: TextStyle(
-                                fontFamily: Tokens.fontFamilyFigure,
-                                fontSize: Tokens.type2Xl,
-                                fontWeight: FontWeight.w600,
-                                color: Tokens.inkMuted,
-                              ),
-                            ),
-                          ),
-                        ),
+    const avatarSize = 56.0;
+    final fallback = InitialsAvatar(name: name, size: avatarSize);
+    return Panel(
+      color: Tokens.surface,
+      padding: const EdgeInsets.all(Tokens.space5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (avatarFileId case final photo?)
+                ClipOval(
+                  child: AuthedImage(
+                    fileId: photo,
+                    width: avatarSize,
+                    height: avatarSize,
+                    fit: BoxFit.cover,
+                    fallback: fallback,
+                  ),
+                )
+              else
+                fallback,
+              const SizedBox(width: Tokens.space4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: TextStyle(
+                        fontSize: Tokens.typeLg,
+                        fontWeight: FontWeight.w600,
+                        color: Tokens.ink,
+                      ),
+                    ),
+                    if (mobile != null && mobile!.isNotEmpty)
+                      Text(
+                        Fmt.phone(mobile),
+                        style: TextStyle(color: Tokens.inkMuted),
+                      ),
+                  ],
                 ),
               ),
-            ),
-            SizedBox(width: Tokens.space4),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    style: TextStyle(
-                      fontFamily: Tokens.fontFamily,
-                      fontSize: Tokens.typeLg,
-                      fontWeight: FontWeight.w600,
-                      color: Tokens.ink,
-                    ),
-                  ),
-                  SizedBox(height: Tokens.space1),
-                  Text(
-                    society,
-                    style: TextStyle(
-                      fontFamily: Tokens.fontFamily,
-                      fontSize: Tokens.typeSm,
-                      color: Tokens.inkMuted,
-                    ),
-                  ),
-                  SizedBox(height: Tokens.space1),
-                  gate,
-                ],
+              IconButton(
+                tooltip: 'Edit profile',
+                onPressed: onEdit,
+                icon: AppIcon(Icons2.edit, color: Tokens.ink),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: Tokens.space4),
+          const Hairline(),
+          const SizedBox(height: Tokens.space4),
+          Row(
+            children: [
+              AppIcon(Icons2.gate, color: Tokens.positive),
+              const SizedBox(width: Tokens.space3),
+              Expanded(
+                child: FutureBuilder<String>(
+                  future: gate,
+                  builder: (context, snapshot) {
+                    final label = snapshot.data?.trim();
+                    return Text(
+                      [
+                        if (society.trim().isNotEmpty) society,
+                        if (label != null && label.isNotEmpty) label,
+                      ].join(' · '),
+                      style: TextStyle(color: Tokens.inkMuted),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

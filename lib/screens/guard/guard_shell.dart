@@ -96,7 +96,7 @@ class _RefreshGateState extends State<_RefreshGate> {
   }
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
+  Widget build(BuildContext context) => Scaffold(
     backgroundColor: GateStyle.background,
     body: Center(child: CircularProgressIndicator()),
   );

@@ -425,6 +425,9 @@ class Delivery {
     required this.id,
     required this.status,
     this.courier,
+    this.agentName,
+    this.agentMobile,
+    this.photoFileId,
     this.type,
     this.flatLabel,
     this.arrivedAt,
@@ -444,6 +447,9 @@ class Delivery {
             json['agentName'] ??
             json['deliveryPartner'],
       ),
+      agentName: asStringOrNull(json['agentName']),
+      agentMobile: asStringOrNull(json['agentMobile']),
+      photoFileId: asStringOrNull(json['photoFileId']),
       type: _optionalHumanized(json['deliveryType'] ?? json['type']),
       flatLabel: asStringOrNull(flat?['label'] ?? json['flatLabel']),
       arrivedAt: asDateOrNull(json['arrivedAt'] ?? json['createdAt']),
@@ -456,6 +462,9 @@ class Delivery {
   final String id;
   final DeliveryStatusValue status;
   final String? courier;
+  final String? agentName;
+  final String? agentMobile;
+  final String? photoFileId;
   final String? type;
   final String? flatLabel;
   final DateTime? arrivedAt;

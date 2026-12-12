@@ -24,6 +24,34 @@ class CallsApi {
     return asMapList(data).map(CallContact.fromJson).toList(growable: false);
   }
 
+  Future<List<CallContact>> guardStaff({String? search}) async {
+    try {
+      final data = await _api.get(
+        '/calls/staff',
+        query: {
+          'limit': '100',
+          if (search != null && search.trim().isNotEmpty)
+            'search': search.trim(),
+        },
+      );
+      return asMapList(data).map(CallContact.fromJson).toList(growable: false);
+    } on ApiException catch (error) {
+      // Before the staff route existed, /calls/:id treated "staff" as an ID.
+      final missingStaffRoute =
+          error.statusCode == 404 ||
+          (error.statusCode == 422 &&
+              error.code == 'VALIDATION_ERROR' &&
+              asMapList(error.details).any(
+                (issue) =>
+                    issue['location'] == 'params' &&
+                    issue['path'] == 'id' &&
+                    issue['message'] == 'Invalid id',
+              ));
+      if (!missingStaffRoute) rethrow;
+      return callContacts(role: 'SOCIETY_ADMIN', search: search);
+    }
+  }
+
   Future<PageResult<CallRecord>> callHistory({
     int page = 1,
     int limit = 30,
