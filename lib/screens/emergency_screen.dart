@@ -202,7 +202,7 @@ class _PanicCard extends StatelessWidget {
             style: TextStyle(
               fontFamily: Tokens.fontFamily,
               fontSize: Tokens.typeMd,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: Tokens.accentOn,
             ),
           ),

@@ -320,7 +320,7 @@ class _Choice extends StatelessWidget {
             style: TextStyle(
               fontFamily: Tokens.fontFamily,
               fontSize: Tokens.typeXs,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: selected ? Tokens.accentOn : Tokens.inkMuted,
             ),
           ),
@@ -357,7 +357,7 @@ class _ChosenFlat extends StatelessWidget {
               style: TextStyle(
                 fontFamily: Tokens.fontFamily,
                 fontSize: Tokens.typeSm,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w400,
                 color: Tokens.accent,
               ),
             ),

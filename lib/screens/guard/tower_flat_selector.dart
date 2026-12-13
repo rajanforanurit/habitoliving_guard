@@ -18,6 +18,40 @@ class GateStyle {
   static Color get mint => Tokens.accentTint;
   static Color get pink => Tokens.dangerTint;
   static Color get red => Tokens.danger;
+
+  /// The gate screens use type about 25% lighter than the default theme:
+  /// 900→700, 800→600, 700/600→500, 500→400. Regular (400) and lighter stay,
+  /// so body text keeps its readability.
+  static FontWeight lighter(FontWeight? weight) {
+    final value = weight?.value ?? 400;
+    if (value >= 900) return FontWeight.w700;
+    if (value >= 800) return FontWeight.w600;
+    if (value >= 600) return FontWeight.w500;
+    if (value >= 500) return FontWeight.w400;
+    return weight ?? FontWeight.w400;
+  }
+
+  static TextTheme lighterText(TextTheme t) {
+    TextStyle? l(TextStyle? s) =>
+        s?.copyWith(fontWeight: lighter(s.fontWeight));
+    return t.copyWith(
+      displayLarge: l(t.displayLarge),
+      displayMedium: l(t.displayMedium),
+      displaySmall: l(t.displaySmall),
+      headlineLarge: l(t.headlineLarge),
+      headlineMedium: l(t.headlineMedium),
+      headlineSmall: l(t.headlineSmall),
+      titleLarge: l(t.titleLarge),
+      titleMedium: l(t.titleMedium),
+      titleSmall: l(t.titleSmall),
+      bodyLarge: l(t.bodyLarge),
+      bodyMedium: l(t.bodyMedium),
+      bodySmall: l(t.bodySmall),
+      labelLarge: l(t.labelLarge),
+      labelMedium: l(t.labelMedium),
+      labelSmall: l(t.labelSmall),
+    );
+  }
 }
 
 final gateIsHindi = ValueNotifier<bool>(false);
@@ -38,7 +72,7 @@ class GateLanguageButton extends StatelessWidget {
       backgroundColor: GateStyle.sand,
       foregroundColor: GateStyle.green,
       side: BorderSide(color: GateStyle.line),
-      textStyle: const TextStyle(fontSize: 13.8, fontWeight: FontWeight.w800),
+      textStyle: const TextStyle(fontSize: 13.8, fontWeight: FontWeight.w600),
     ),
     child: const Text('हिंदी / EN'),
   );
@@ -70,13 +104,16 @@ class GatePage extends StatelessWidget {
         ? SystemUiOverlayStyle.light
         : SystemUiOverlayStyle.dark,
     child: Theme(
-      data: ThemeData(
-        colorScheme: Theme.of(context).colorScheme,
-        scaffoldBackgroundColor: Tokens.background,
-        fontFamily: Tokens.fontFamily,
-        useMaterial3: true,
-        iconTheme: const IconThemeData(size: 22),
-      ),
+      data: () {
+        final base = ThemeData(
+          colorScheme: Theme.of(context).colorScheme,
+          scaffoldBackgroundColor: Tokens.background,
+          fontFamily: Tokens.fontFamily,
+          useMaterial3: true,
+          iconTheme: const IconThemeData(size: 22),
+        );
+        return base.copyWith(textTheme: GateStyle.lighterText(base.textTheme));
+      }(),
       child: Scaffold(
         body: SafeArea(
           bottom: footer == null,
@@ -123,7 +160,7 @@ class GateHeader extends StatelessWidget {
             color: GateStyle.green,
             fontSize: 24.8,
             height: 1.1,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -159,7 +196,7 @@ class GateSection extends StatelessWidget {
                     style: TextStyle(
                       color: GateStyle.muted,
                       fontSize: 12.9,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
               ],
@@ -167,7 +204,7 @@ class GateSection extends StatelessWidget {
             style: TextStyle(
               color: GateStyle.ink,
               fontSize: 16.6,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -224,7 +261,7 @@ class GateButton extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 16.6,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -376,7 +413,7 @@ class _TowerFlatSelectorState extends State<TowerFlatSelector> {
                 style: TextStyle(
                   color: GateStyle.ink,
                   fontSize: 13.8,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -425,7 +462,7 @@ class _TowerFlatSelectorState extends State<TowerFlatSelector> {
                   '${towerLabel(tower)}  •  $flatLabel $_flat',
                   style: TextStyle(
                     color: GateStyle.green,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -446,7 +483,7 @@ class _TowerFlatSelectorState extends State<TowerFlatSelector> {
             backgroundColor: GateStyle.mint,
             labelStyle: TextStyle(
               color: GateStyle.green,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
             ),
             deleteIconColor: GateStyle.green,
             deleteButtonTooltipMessage: gateText(
@@ -514,7 +551,7 @@ class GateStatusMessage extends StatelessWidget {
             style: TextStyle(
               color: GateStyle.ink,
               fontSize: 20.2,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 8),

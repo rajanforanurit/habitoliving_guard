@@ -95,7 +95,7 @@ class _AlertsTabState extends State<AlertsTab> {
           style: TextStyle(
             fontFamily: Tokens.fontFamily,
             fontSize: Tokens.typeSm,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ),
@@ -120,7 +120,7 @@ class _AlertsTabState extends State<AlertsTab> {
                       style: TextStyle(
                         fontFamily: Tokens.fontFamily,
                         fontSize: Tokens.typeSm,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: Tokens.ink,
                       ),
                     ),
@@ -153,7 +153,7 @@ class _AlertsTabState extends State<AlertsTab> {
                       style: TextStyle(
                         fontFamily: Tokens.fontFamily,
                         fontSize: Tokens.typeSm,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: Tokens.ink,
                       ),
                     ),
@@ -186,7 +186,7 @@ class _AlertsTabState extends State<AlertsTab> {
                             style: TextStyle(
                               fontFamily: Tokens.fontFamily,
                               fontSize: Tokens.typeXs,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                               color: Tokens.accent,
                             ),
                           ),
@@ -321,7 +321,7 @@ class _AlertCardState extends State<_AlertCard> {
                   style: TextStyle(
                     fontFamily: Tokens.fontFamily,
                     fontSize: Tokens.typeSm,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                     color: live ? Tokens.danger : Tokens.ink,
                   ),
                 ),
@@ -430,7 +430,7 @@ class _Action extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: Tokens.fontFamily,
                   fontSize: Tokens.typeXs,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: Tokens.inkMuted,
                 ),
               ),
@@ -498,7 +498,7 @@ class _TodayPanel extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: Tokens.fontFamily,
                     fontSize: 9.2,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                     color: Tokens.inkFaint,
                     letterSpacing: 0.8,
                   ),
@@ -530,7 +530,7 @@ class _Count extends StatelessWidget {
             style: TextStyle(
               fontFamily: Tokens.fontFamilyFigure,
               fontSize: Tokens.typeLg,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               height: 1.1,
               color: Tokens.ink,
             ),

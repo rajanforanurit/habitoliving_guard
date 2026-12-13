@@ -70,11 +70,11 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: GateHeader(
-                title: t('Maid attendance', 'मेड उपस्थिति'),
+                title: t('Daily Help', 'डेली हेल्प'),
                 language: gateIsHindi,
                 actions: [
                   IconButton.filledTonal(
-                    tooltip: t('Add maid', 'मेड जोड़ें'),
+                    tooltip: t('Add Daily Help', 'डेली हेल्प जोड़ें'),
                     onPressed: () => _edit(hindi),
                     icon: const Icon(Icons.add_rounded),
                   ),
@@ -88,7 +88,7 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
                     setState(() => _search = query.trim().toLowerCase()),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search_rounded),
-                  labelText: t('Search maids', 'मेड खोजें'),
+                  labelText: t('Search Daily Help', 'डेली हेल्प खोजें'),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -108,8 +108,8 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
                           child: GateStatusMessage(
                             icon: Icons.error_outline,
                             title: t(
-                              'Could not load maids',
-                              'मेड की सूची लोड नहीं हुई',
+                              'Could not load Daily Help',
+                              'डेली हेल्प की सूची लोड नहीं हुई',
                             ),
                             message: '$error',
                             action: TextButton(
@@ -131,12 +131,12 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
                           child: Text(
                             _search.isEmpty
                                 ? t(
-                                    'No maids on the roster',
-                                    'सूची में कोई मेड नहीं है',
+                                    'No Daily Help on the roster',
+                                    'सूची में कोई डेली हेल्प नहीं है',
                                   )
                                 : t(
-                                    'No matching maids',
-                                    'खोज में कोई मेड नहीं मिली',
+                                    'No matching Daily Help',
+                                    'खोज में कोई डेली हेल्प नहीं मिली',
                                   ),
                           ),
                         ),
@@ -282,7 +282,7 @@ class _MaidCardState extends State<_MaidCard> {
                         Text(
                           maid.name,
                           style: text.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                         Text(
@@ -291,20 +291,64 @@ class _MaidCardState extends State<_MaidCard> {
                             color: colors.onSurfaceVariant,
                           ),
                         ),
+                        if (maid.mobile != null)
+                          Text(
+                            Fmt.phone(maid.mobile),
+                            style: text.bodyMedium,
+                          ),
+                        // The chosen date sits in the details column, beside the
+                        // calendar button, so picking one adds no extra row.
+                        InkWell(
+                          onTap: _saving ? null : _selectDate,
+                          borderRadius: BorderRadius.circular(6),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Text(
+                              date == null
+                                  ? _t('Choose a date', 'तारीख चुनें')
+                                  : Fmt.dateFull(date),
+                              style: text.bodySmall?.copyWith(
+                                color: date == null
+                                    ? colors.onSurfaceVariant
+                                    : colors.primary,
+                                fontWeight: date == null
+                                    ? FontWeight.w400
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: _t('Edit properties', 'प्रॉपर्टी बदलें'),
-                  onPressed: _saving ? null : widget.onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 20),
+                // Edit and calendar stacked in one narrow column.
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: _t('Edit properties', 'प्रॉपर्टी बदलें'),
+                      onPressed: _saving ? null : widget.onEdit,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: _t('Choose a date', 'तारीख चुनें'),
+                      onPressed: _saving ? null : _selectDate,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.calendar_today_outlined,
+                        size: 19,
+                        color: date == null ? null : colors.primary,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
             if (details.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(0, 10, 8, 0),
+                padding: const EdgeInsets.fromLTRB(0, 6, 8, 0),
                 child: Text(
                   details.join(' · '),
                   maxLines: 2,
@@ -314,32 +358,6 @@ class _MaidCardState extends State<_MaidCard> {
                   ),
                 ),
               ),
-            const SizedBox(height: Tokens.space4),
-            OutlinedButton(
-              onPressed: _saving ? null : _selectDate,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(Tokens.controlHeight),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Tokens.space4,
-                  vertical: Tokens.space2,
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.calendar_today_outlined, size: 18),
-                  const SizedBox(width: Tokens.space2),
-                  Expanded(
-                    child: Text(
-                      date == null
-                          ? _t('Choose a date', 'तारीख चुनें')
-                          : Fmt.dateFull(date),
-                    ),
-                  ),
-                  const SizedBox(width: Tokens.space2),
-                  const Icon(Icons.expand_more_rounded, size: 20),
-                ],
-              ),
-            ),
             if (recorded != null) ...[
               const SizedBox(height: Tokens.space3),
               Semantics(

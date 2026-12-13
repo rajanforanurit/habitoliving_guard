@@ -158,7 +158,7 @@ class _IdentityCard extends StatelessWidget {
                       name,
                       style: TextStyle(
                         fontSize: Tokens.typeLg,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: Tokens.ink,
                       ),
                     ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:habitoliving_shared/services/api_client.dart';
 import 'package:habitoliving_shared/services/app_services.dart';
+import 'package:habitoliving_shared/services/phone.dart';
 import 'package:habitoliving_shared/ui/icons.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
 import '../forgot_password_screen.dart';
@@ -159,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         fontFamily: Tokens.fontFamilyFigure,
                         fontSize: Tokens.typeXl,
                         height: 1.15,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         letterSpacing: -0.5,
                         color: Tokens.ink,
                       ),
@@ -186,14 +187,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     _FieldLabel(text: 'Mobile or email'),
                     _TextField(
                       controller: _identifier,
-                      hint: '+91 98765 43210',
+                      hint: '10-digit mobile or email',
                       icon: Icons2.phone,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.username],
-                      validator: (v) => (v == null || v.trim().length < 3)
-                          ? 'Enter the mobile number or email you signed up with'
-                          : null,
+                      validator: (v) =>
+                          IndianMobile.validateLoginId(v, otp: _useOtp),
                     ),
                     SizedBox(height: Tokens.space4),
 
@@ -236,7 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: TextStyle(
                                 fontFamily: Tokens.fontFamily,
                                 fontSize: Tokens.typeSm,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w400,
                                 color: Tokens.accent,
                               ),
                             ),
@@ -307,7 +307,7 @@ class _Brand extends StatelessWidget {
             style: TextStyle(
               fontFamily: Tokens.fontFamilyFigure,
               fontSize: 20.2,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               color: Tokens.accentOn,
             ),
           ),
@@ -321,7 +321,7 @@ class _Brand extends StatelessWidget {
               style: TextStyle(
                 fontFamily: Tokens.fontFamilyFigure,
                 fontSize: Tokens.typeMd,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 letterSpacing: -0.2,
                 color: Tokens.ink,
               ),
@@ -355,7 +355,7 @@ class _FieldLabel extends StatelessWidget {
         style: TextStyle(
           fontFamily: Tokens.fontFamily,
           fontSize: Tokens.typeSm,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w400,
           color: Tokens.inkMuted,
         ),
       ),
@@ -489,7 +489,7 @@ class _PrimaryButton extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: Tokens.fontFamily,
                   fontSize: Tokens.typeBase,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: Tokens.accentOn,
                 ),
               ),
@@ -520,7 +520,7 @@ class _SwitchRow extends StatelessWidget {
           style: TextStyle(
             fontFamily: Tokens.fontFamily,
             fontSize: Tokens.typeSm,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w400,
             color: Tokens.inkMuted,
           ),
         ),

@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:habitoliving_shared/services/phone.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
+import 'package:habitoliving_shared/services/api/guard_api.dart';
 
+import 'returning_person.dart';
 import 'tower_flat_selector.dart';
 
 enum DeliveryCategory {
@@ -123,6 +126,9 @@ class DeliverySubmission {
     this.courierName,
     required this.agentName,
     this.agentMobile,
+    this.vehicle,
+    this.tookPhoto = false,
+    this.savedPhotoFileId,
   });
 
   final String tower;
@@ -132,8 +138,43 @@ class DeliverySubmission {
   final String? courierName;
   final String agentName;
   final String? agentMobile;
+  final String? vehicle;
+
+  /// True when a photo was taken on this form (the flow holds the bytes).
+  final bool tookPhoto;
+
+  /// The returning delivery person's photo from an earlier delivery, kept.
+  final String? savedPhotoFileId;
 }
 
+/// The brand tile for a company name saved on an earlier delivery.
+DeliveryBrand deliveryBrandFor(String? company) {
+  final name = (company ?? '').trim().toLowerCase();
+  if (name.isEmpty) return DeliveryBrand.other;
+  for (final brand in DeliveryBrand.values) {
+    if (brand != DeliveryBrand.other && brand.label.toLowerCase() == name) {
+      return brand;
+    }
+  }
+  return DeliveryBrand.other;
+}
+
+/// The category chip for a delivery type saved by the backend.
+DeliveryCategory? deliveryCategoryFor(String? type) =>
+    switch ((type ?? '').toUpperCase()) {
+      'GROCERY' => DeliveryCategory.grocery,
+      'PARCEL' => DeliveryCategory.parcel,
+      'FOOD' => DeliveryCategory.food,
+      'COURIER' || 'DOCUMENT' => DeliveryCategory.document,
+      'OTHER' => DeliveryCategory.other,
+      _ => null,
+    };
+
+/// Register a delivery. Same order as a visitor: phone, name, purpose
+/// (company and what it is), photo, property, vehicle (optional).
+///
+/// A phone number this society has seen before fills in the rest from the
+/// person's last delivery; the guard checks it, picks the property and sends.
 class RegisterDeliveryScreen extends StatefulWidget {
   const RegisterDeliveryScreen({
     super.key,
@@ -143,6 +184,7 @@ class RegisterDeliveryScreen extends StatefulWidget {
     this.onBack,
     this.onSubmit,
     this.onCapturePhoto,
+    this.onLookupPhone,
     this.isSubmitting = false,
   });
 
@@ -152,6 +194,9 @@ class RegisterDeliveryScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final ValueChanged<DeliverySubmission>? onSubmit;
   final Future<ImageProvider<Object>?> Function()? onCapturePhoto;
+
+  /// Finds a returning delivery person by their 10-digit phone number.
+  final Future<ReturningPerson> Function(String mobile)? onLookupPhone;
   final bool isSubmitting;
 
   @override
@@ -162,7 +207,11 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
   final _courier = TextEditingController();
   final _agentName = TextEditingController();
   final _agentMobile = TextEditingController();
+  final _vehicle = TextEditingController();
+  late final _lookup = PhoneLookup(widget.onLookupPhone);
+  final _autoFill = AutoFill();
   ImageProvider<Object>? _photo;
+  String? _savedPhotoId;
   bool _capturing = false;
   String? _photoError;
   final _brandsScroll = ScrollController();
@@ -170,39 +219,84 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
   String? _flat;
   DeliveryBrand? _brand;
   DeliveryCategory? _category;
+  bool _purposeAutoFilled = false;
 
   @override
   void initState() {
     super.initState();
     _brand = widget.initialBrand;
     _category = _brand?.category;
+    _lookup.addListener(_onLookup);
   }
 
   @override
   void dispose() {
+    _lookup.removeListener(_onLookup);
+    _lookup.dispose();
     _courier.dispose();
     _agentName.dispose();
     _agentMobile.dispose();
+    _vehicle.dispose();
     _brandsScroll.dispose();
     super.dispose();
   }
 
-  static final _mobilePattern = RegExp(r'^\+?[1-9]\d{8,16}$');
+  void _onLookup() {
+    if (mounted) setState(() {});
+  }
 
-  String get _phone => _agentMobile.text.replaceAll(RegExp(r'[\s-]'), '');
+  String get _phone => _agentMobile.text.trim();
 
+  /// The phone number identifies a returning delivery person, so it is required.
   bool get _ready =>
       _tower != null &&
       _flat != null &&
       _brand != null &&
       _category != null &&
       _agentName.text.trim().length >= 2 &&
-      (_phone.isEmpty || _mobilePattern.hasMatch(_phone)) &&
+      IndianMobile.isValid(_phone) &&
       (_brand != DeliveryBrand.other || _courier.text.trim().length >= 2);
+
+  Future<void> _phoneChanged(String value) async {
+    setState(() {});
+    final person = await _lookup.check(value);
+    if (!mounted) return;
+    if (!IndianMobile.isValid(value)) {
+      if (_lookup.state == LookupState.idle) _fill(null);
+      return;
+    }
+    if (person != null) _fill(person.found ? person : null);
+  }
+
+  /// Fills the form from [person], or clears earlier auto-filled values when
+  /// [person] is null. Values the guard typed or picked are kept.
+  void _fill(ReturningPerson? person) {
+    setState(() {
+      _autoFill.put(_agentName, person?.name);
+      _autoFill.put(_vehicle, person?.vehicleNumber);
+      if (person != null && (_brand == null || _purposeAutoFilled)) {
+        final brand = deliveryBrandFor(person.company);
+        _brand = brand;
+        _autoFill.put(
+          _courier,
+          brand == DeliveryBrand.other ? person.company : null,
+        );
+        _category = deliveryCategoryFor(person.deliveryType) ?? brand.category;
+        _purposeAutoFilled = true;
+      } else if (person == null && _purposeAutoFilled) {
+        _brand = widget.initialBrand;
+        _category = _brand?.category;
+        _autoFill.put(_courier, null);
+        _purposeAutoFilled = false;
+      }
+      if (_photo == null) _savedPhotoId = person?.photoFileId;
+    });
+  }
 
   void _submit() {
     if (!_ready || _capturing || widget.isSubmitting) return;
     FocusScope.of(context).unfocus();
+    final vehicle = _vehicle.text.trim();
     widget.onSubmit?.call(
       DeliverySubmission(
         tower: _tower!,
@@ -211,9 +305,12 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
         category: _category!,
         agentName: _agentName.text.trim(),
         agentMobile: _phone.isEmpty ? null : _phone,
+        vehicle: vehicle.isEmpty ? null : vehicle,
         courierName: _brand == DeliveryBrand.other
             ? _courier.text.trim()
             : null,
+        tookPhoto: _photo != null,
+        savedPhotoFileId: _photo == null ? _savedPhotoId : null,
       ),
     );
   }
@@ -228,7 +325,12 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
     });
     try {
       final image = await capture();
-      if (mounted && image != null) setState(() => _photo = image);
+      if (mounted && image != null) {
+        setState(() {
+          _photo = image;
+          _savedPhotoId = null;
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _photoError = '$error');
     } finally {
@@ -243,6 +345,7 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
       valueListenable: notifier,
       builder: (context, hindi, _) {
         String t(String en, String hi) => gateText(hindi, en, hi);
+        final required = t('(Required)', '(ज़रूरी)');
         return GatePage(
           body: Column(
             children: [
@@ -261,26 +364,78 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     Divider(color: GateStyle.line, height: 15),
+                    // 1. Phone number — identifies a returning delivery person.
                     GateSection(
-                      Icons.home_rounded,
-                      t('Select Flat', 'फ़्लैट चुनें'),
+                      Icons.phone_rounded,
+                      t('Phone Number', 'फ़ोन नंबर'),
+                      suffix: required,
                     ),
-                    TowerFlatSelector(
-                      flatsByTower: widget.flatsByTower,
-                      language: notifier,
-                      onSelectionChanged: (tower, flat) => setState(() {
-                        _tower = tower;
-                        _flat = flat;
-                      }),
+                    TextField(
+                      controller: _agentMobile,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: IndianMobile.inputFormatters,
+                      textInputAction: TextInputAction.next,
+                      onChanged: _phoneChanged,
+                      decoration: InputDecoration(
+                        hintText: t(
+                          '10-digit mobile number',
+                          '10 अंकों का मोबाइल नंबर',
+                        ),
+                        prefixIcon: const Icon(Icons.phone_outlined),
+                        errorText:
+                            _phone.length == 10 && !IndianMobile.isValid(_phone)
+                            ? t(
+                                'Enter a valid 10-digit mobile number.',
+                                'सही 10 अंकों का मोबाइल नंबर लिखें।',
+                              )
+                            : null,
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
-                    Divider(color: GateStyle.line, height: 30),
+                    LookupStatusLine(
+                      lookup: _lookup,
+                      hindi: hindi,
+                      returningText: t(
+                        'Delivered here before',
+                        'पहले भी डिलीवरी कर चुके हैं',
+                      ),
+                      newText: t(
+                        'New delivery person — fill in the details',
+                        'नए डिलीवरी कर्मचारी — जानकारी भरें',
+                      ),
+                    ),
+                    Divider(color: GateStyle.line, height: 28),
+                    // 2. Name.
+                    GateSection(
+                      Icons.person_outline,
+                      t('Name', 'नाम'),
+                      suffix: required,
+                    ),
+                    TextField(
+                      controller: _agentName,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      maxLength: 120,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: t(
+                          "Delivery person's full name",
+                          'डिलीवरी कर्मचारी का पूरा नाम',
+                        ),
+                        counterText: '',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    Divider(color: GateStyle.line, height: 28),
+                    // 3. Purpose: which company, and what kind of delivery.
                     GateSection(
                       Icons.storefront,
-                      t('From where', 'कहाँ से है'),
+                      t('Purpose', 'उद्देश्य'),
+                      suffix: required,
                     ),
                     SizedBox(
-                      // Show three rows and a glimpse of the next row.
-                      height: 256,
+                      // Three rows and a glimpse of the next one.
+                      height: 196,
                       child: Scrollbar(
                         controller: _brandsScroll,
                         thumbVisibility: true,
@@ -291,7 +446,7 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
                                 crossAxisCount: 3,
                                 crossAxisSpacing: 8,
                                 mainAxisSpacing: 8,
-                                mainAxisExtent: 76,
+                                mainAxisExtent: 56,
                               ),
                           padding: EdgeInsets.zero,
                           itemCount: DeliveryBrand.values.length,
@@ -310,6 +465,7 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
                                 setState(() {
                                   _category = brand.category;
                                   _brand = brand;
+                                  _purposeAutoFilled = false;
                                 });
                               },
                             );
@@ -348,81 +504,7 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
                             : const SizedBox.shrink(),
                       ),
                     ),
-                    Divider(color: GateStyle.line, height: 28),
-                    GateSection(
-                      Icons.person_outline,
-                      t('Delivery personnel', 'डिलीवरी कर्मचारी'),
-                    ),
-                    TextField(
-                      controller: _agentName,
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.next,
-                      maxLength: 120,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: t('Full name', 'पूरा नाम'),
-                        counterText: '',
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: Tokens.space3),
-                    TextField(
-                      controller: _agentMobile,
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.done,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: t(
-                          'Phone number (optional)',
-                          'फ़ोन नंबर (वैकल्पिक)',
-                        ),
-                        errorText:
-                            _phone.isNotEmpty &&
-                                !_mobilePattern.hasMatch(_phone)
-                            ? t(
-                                'Enter a valid phone number.',
-                                'सही फ़ोन नंबर लिखें।',
-                              )
-                            : null,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    if (widget.onCapturePhoto != null) ...[
-                      const SizedBox(height: Tokens.space3),
-                      OutlinedButton.icon(
-                        onPressed: _capturing || widget.isSubmitting
-                            ? null
-                            : _takePhoto,
-                        icon: _photo == null
-                            ? const Icon(Icons.photo_camera_outlined)
-                            : ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  Tokens.radiusXs,
-                                ),
-                                child: Image(
-                                  image: _photo!,
-                                  width: 38,
-                                  height: 38,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                        label: Text(
-                          _photo == null
-                              ? t(
-                                  'Take photo (optional)',
-                                  'फ़ोटो लें (वैकल्पिक)',
-                                )
-                              : t('Retake photo', 'फिर से फ़ोटो लें'),
-                        ),
-                      ),
-                      if (_photoError case final error?)
-                        Text(error, style: TextStyle(color: Tokens.danger)),
-                    ],
-                    Divider(color: GateStyle.line, height: 28),
-                    GateSection(
-                      Icons.inventory_2_rounded,
-                      t('What it is', 'क्या आया है'),
-                    ),
+                    const SizedBox(height: 10),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -439,6 +521,93 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
                           ),
                       ],
                     ),
+                    // 4. Photo.
+                    if (widget.onCapturePhoto != null) ...[
+                      Divider(color: GateStyle.line, height: 28),
+                      GateSection(
+                        Icons.photo_camera_rounded,
+                        t('Photo', 'फ़ोटो'),
+                        suffix: t('(Optional)', '(वैकल्पिक)'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _capturing || widget.isSubmitting
+                            ? null
+                            : _takePhoto,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          alignment: Alignment.centerLeft,
+                        ),
+                        icon: _photo != null
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  Tokens.radiusXs,
+                                ),
+                                child: Image(
+                                  image: _photo!,
+                                  width: 38,
+                                  height: 38,
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            : _savedPhotoId != null
+                            ? SavedPhoto(
+                                fileId: _savedPhotoId!,
+                                width: 38,
+                                height: 38,
+                                borderRadius: BorderRadius.circular(
+                                  Tokens.radiusXs,
+                                ),
+                              )
+                            : const Icon(Icons.photo_camera_outlined),
+                        label: Text(
+                          _photo != null
+                              ? t('Retake photo', 'फिर से फ़ोटो लें')
+                              : _savedPhotoId != null
+                              ? t(
+                                  'Photo from last delivery • Retake',
+                                  'पिछली डिलीवरी की फ़ोटो • फिर से लें',
+                                )
+                              : t('Take photo', 'फ़ोटो लें'),
+                        ),
+                      ),
+                      if (_photoError case final error?)
+                        Text(error, style: TextStyle(color: Tokens.danger)),
+                    ],
+                    Divider(color: GateStyle.line, height: 28),
+                    // 5. Related property.
+                    GateSection(
+                      Icons.home_rounded,
+                      t(
+                        'Related Property (House / Flat / Villa)',
+                        'किस घर / फ़्लैट / विला की डिलीवरी है',
+                      ),
+                      suffix: required,
+                    ),
+                    TowerFlatSelector(
+                      flatsByTower: widget.flatsByTower,
+                      language: notifier,
+                      onSelectionChanged: (tower, flat) => setState(() {
+                        _tower = tower;
+                        _flat = flat;
+                      }),
+                    ),
+                    Divider(color: GateStyle.line, height: 28),
+                    // 6. Vehicle number (optional).
+                    GateSection(
+                      Icons.two_wheeler,
+                      t('Vehicle Number', 'गाड़ी नंबर'),
+                      suffix: t('(Optional)', '(वैकल्पिक)'),
+                    ),
+                    TextField(
+                      controller: _vehicle,
+                      textCapitalization: TextCapitalization.characters,
+                      textInputAction: TextInputAction.done,
+                      decoration: InputDecoration(
+                        hintText: t('e.g. HR 26 AB 1234', 'जैसे HR 26 AB 1234'),
+                        prefixIcon: const Icon(Icons.directions_car_outlined),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -447,8 +616,8 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
           footer: Padding(
             padding: const EdgeInsets.fromLTRB(13, 8, 13, 11),
             child: GateButton(
-              label: t('Register and notify', 'दर्ज करें और सूचना दें'),
-              icon: Icons.notifications_rounded,
+              label: t('Send for Approval', 'मंज़ूरी के लिए भेजें'),
+              icon: Icons.send_outlined,
               busy: widget.isSubmitting,
               onPressed: _ready && !_capturing && widget.onSubmit != null
                   ? _submit
@@ -466,7 +635,10 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
     return GateTile(
       selected: selected,
       color: selected ? Tokens.accent : GateStyle.sand,
-      onTap: () => setState(() => _category = category),
+      onTap: () => setState(() {
+        _category = category;
+        _purposeAutoFilled = false;
+      }),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 46),
         child: Padding(
@@ -481,7 +653,7 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
                 style: TextStyle(
                   color: color,
                   fontSize: 10.1,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -505,10 +677,12 @@ class _BrandBadge extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  static const _logoScale = 0.65;
+
   Widget _wordmark() {
     const heavy = TextStyle(
       fontSize: 21.2,
-      fontWeight: FontWeight.w900,
+      fontWeight: FontWeight.w700,
       height: 1,
     );
     return switch (brand) {
@@ -594,7 +768,7 @@ class _BrandBadge extends StatelessWidget {
             ),
           ],
         ),
-        style: TextStyle(fontSize: 18.4, fontWeight: FontWeight.w800),
+        style: TextStyle(fontSize: 18.4, fontWeight: FontWeight.w600),
       ),
       DeliveryBrand.myntra => const Text.rich(
         TextSpan(
@@ -604,7 +778,7 @@ class _BrandBadge extends StatelessWidget {
             fontStyle: FontStyle.italic,
           ),
         ),
-        style: TextStyle(fontSize: 35, fontWeight: FontWeight.w900, height: 1),
+        style: TextStyle(fontSize: 35, fontWeight: FontWeight.w700, height: 1),
       ),
       DeliveryBrand.other => Text(
         brand.mark,
@@ -631,14 +805,18 @@ class _BrandBadge extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(6, 7, 6, 7),
+              padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
               child: Column(
                 children: [
                   Expanded(
                     child: Center(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: _wordmark(),
+                        // Company logos drawn about 35% smaller than before.
+                        child: Transform.scale(
+                          scale: _logoScale,
+                          child: _wordmark(),
+                        ),
                       ),
                     ),
                   ),
@@ -649,7 +827,7 @@ class _BrandBadge extends StatelessWidget {
                       style: TextStyle(
                         color: Color(brand.foreground),
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),

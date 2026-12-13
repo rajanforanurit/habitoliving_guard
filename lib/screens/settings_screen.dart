@@ -97,7 +97,7 @@ class SettingsScreen extends StatelessWidget {
                                           style: TextStyle(
                                             fontFamily: Tokens.fontFamily,
                                             fontSize: Tokens.typeSm,
-                                            fontWeight: FontWeight.w600,
+                                            fontWeight: FontWeight.w500,
                                             color: Tokens.ink,
                                           ),
                                         ),
@@ -345,7 +345,7 @@ class SettingsScreen extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: Tokens.fontFamily,
                   fontSize: Tokens.typeLg,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: Tokens.ink,
                 ),
               ),

@@ -8,6 +8,7 @@ class CallContact {
     this.label,
     this.avatarFileId,
     this.phone,
+    this.serverRoleLabel,
   });
 
   factory CallContact.fromJson(Map<String, dynamic> json) => CallContact(
@@ -16,6 +17,7 @@ class CallContact {
     role: asString(json['role'], fallback: 'RESIDENT'),
     label: asStringOrNull(json['label']),
     phone: asStringOrNull(json['phone']),
+    serverRoleLabel: asStringOrNull(json['roleLabel']),
     avatarFileId: _photoId(json, const ['avatarFileId', 'photoFileId']),
   );
 
@@ -32,12 +34,17 @@ class CallContact {
   final String? avatarFileId;
   final String? phone;
 
-  String get roleLabel => switch (role) {
-    'RESIDENT' => 'Resident',
-    'GUARD' => 'Security guard',
-    'SOCIETY_ADMIN' => 'Society admin',
-    _ => humanize(role),
-  };
+  /// Display name of [role] sent by the server ("Daily Help" for MAID).
+  final String? serverRoleLabel;
+
+  String get roleLabel =>
+      serverRoleLabel ??
+      switch (role) {
+        'RESIDENT' => 'Resident',
+        'GUARD' => 'Security guard',
+        'SOCIETY_ADMIN' => 'Society admin',
+        _ => helpTypeLabel(role),
+      };
 }
 
 class CallRecord {

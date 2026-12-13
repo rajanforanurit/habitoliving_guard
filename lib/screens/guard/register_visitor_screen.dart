@@ -3,7 +3,10 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
 import 'package:habitoliving_shared/services/media_service.dart';
+import 'package:habitoliving_shared/services/phone.dart';
+import 'package:habitoliving_shared/services/api/guard_api.dart';
 
+import 'returning_person.dart';
 import 'tower_flat_selector.dart';
 
 enum VisitorPurpose {
@@ -26,6 +29,7 @@ class VisitorSubmission {
     required this.purpose,
     required this.photo,
     required this.usesMockPhoto,
+    this.savedPhotoFileId,
     this.phone,
     this.vehicle,
   });
@@ -34,12 +38,44 @@ class VisitorSubmission {
   final String flat;
   final String name;
   final VisitorPurpose purpose;
+
+  /// A photo taken now. Null when the guard kept [savedPhotoFileId].
   final ImageProvider<Object>? photo;
   final bool usesMockPhoto;
+
+  /// The returning visitor's photo from an earlier visit, kept as is.
+  final String? savedPhotoFileId;
   final String? phone;
   final String? vehicle;
 }
 
+/// The visitor type the backend stores for each purpose chip.
+VisitorPurpose visitorPurposeFor(String? visitorType, String? purpose) {
+  switch ((visitorType ?? '').toUpperCase()) {
+    case 'GUEST':
+      return VisitorPurpose.guest;
+    case 'CAB_DRIVER':
+      return VisitorPurpose.cab;
+    case 'SERVICE_PROVIDER':
+      return VisitorPurpose.service;
+    case 'OTHER':
+      return VisitorPurpose.other;
+  }
+  for (final p in VisitorPurpose.values) {
+    if (p.english.toLowerCase() == (purpose ?? '').trim().toLowerCase()) {
+      return p;
+    }
+  }
+  return VisitorPurpose.guest;
+}
+
+/// Register a visitor. Fields run in the order the guard asks for them:
+/// phone, name, purpose, photo, property, vehicle (optional).
+///
+/// The phone number comes first because it identifies a returning visitor:
+/// once it is complete, [onLookupPhone] fills the rest from their last visit.
+/// The guard checks it, picks the property and sends it — nothing is sent
+/// automatically.
 class RegisterVisitorScreen extends StatefulWidget {
   const RegisterVisitorScreen({
     super.key,
@@ -47,6 +83,7 @@ class RegisterVisitorScreen extends StatefulWidget {
     this.language,
     this.onBack,
     this.onCapturePhoto,
+    this.onLookupPhone,
     this.onSubmit,
     this.isSubmitting = false,
   });
@@ -57,6 +94,9 @@ class RegisterVisitorScreen extends StatefulWidget {
 
   /// Return a photo for preview, or null if the guard cancels.
   final Future<ImageProvider<Object>?> Function()? onCapturePhoto;
+
+  /// Finds a returning visitor by their 10-digit phone number.
+  final Future<ReturningPerson> Function(String mobile)? onLookupPhone;
   final ValueChanged<VisitorSubmission>? onSubmit;
   final bool isSubmitting;
 
@@ -68,27 +108,77 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _vehicle = TextEditingController();
+  late final _lookup = PhoneLookup(widget.onLookupPhone);
+  final _autoFill = AutoFill();
   var _purpose = VisitorPurpose.guest;
-  var _optionalOpen = false;
+  var _purposeAutoFilled = false;
   var _capturing = false;
   var _mockPhoto = false;
   ImageProvider<Object>? _photo;
+  String? _savedPhotoId;
   String? _tower;
   String? _flat;
 
-  bool get _hasPhoto => _photo != null || _mockPhoto;
+  bool get _hasPhoto => _photo != null || _mockPhoto || _savedPhotoId != null;
   bool get _ready =>
       _tower != null &&
       _flat != null &&
       _name.text.trim().isNotEmpty &&
+      _phoneOk &&
       _hasPhoto;
+
+  /// The phone number identifies the visitor, so it is required.
+  bool get _phoneOk => IndianMobile.isValid(_phone.text);
+
+  @override
+  void initState() {
+    super.initState();
+    _lookup.addListener(_onLookup);
+  }
 
   @override
   void dispose() {
+    _lookup.removeListener(_onLookup);
+    _lookup.dispose();
     _name.dispose();
     _phone.dispose();
     _vehicle.dispose();
     super.dispose();
+  }
+
+  void _onLookup() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _phoneChanged(String value) async {
+    setState(() {});
+    final person = await _lookup.check(value);
+    if (!mounted) return;
+    if (!IndianMobile.isValid(value)) {
+      // The number is no longer complete: drop what an earlier lookup filled.
+      if (_lookup.state == LookupState.idle) _fill(null);
+      return;
+    }
+    if (person != null) _fill(person.found ? person : null);
+  }
+
+  /// Fills the form from [person], or clears earlier auto-filled values when
+  /// [person] is null. Values the guard typed are never replaced.
+  void _fill(ReturningPerson? person) {
+    setState(() {
+      _autoFill.put(_name, person?.name);
+      _autoFill.put(_vehicle, person?.vehicleNumber);
+      if (person != null) {
+        _purpose = visitorPurposeFor(person.visitorType, person.purpose);
+        _purposeAutoFilled = true;
+      } else if (_purposeAutoFilled) {
+        _purpose = VisitorPurpose.guest;
+        _purposeAutoFilled = false;
+      }
+      // A photo taken today always wins over a saved one.
+      if (_photo == null && !_mockPhoto) _savedPhotoId = person?.photoFileId;
+      if (person == null) _savedPhotoId = null;
+    });
   }
 
   Future<void> _capture() async {
@@ -105,6 +195,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
       if (!mounted || photo == null) return;
       setState(() {
         _photo = photo;
+        _savedPhotoId = null;
         _mockPhoto = false;
       });
     } on Exception catch (error) {
@@ -144,6 +235,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
         purpose: _purpose,
         photo: _photo,
         usesMockPhoto: _mockPhoto,
+        savedPhotoFileId: _photo == null ? _savedPhotoId : null,
         phone: optional(_phone),
         vehicle: optional(_vehicle),
       ),
@@ -176,6 +268,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
       builder: (context, hindi, _) {
         String t(String en, String hi) => gateText(hindi, en, hi);
         final required = t('(Required)', '(ज़रूरी)');
+        final phone = _phone.text.trim();
         return GatePage(
           body: Column(
             children: [
@@ -194,26 +287,46 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     Divider(color: GateStyle.line, height: 15),
+                    // 1. Phone number — identifies a returning visitor.
                     GateSection(
-                      Icons.apartment_rounded,
-                      t('Select Tower & Flat', 'टावर और फ़्लैट चुनें'),
-                    ),
-                    TowerFlatSelector(
-                      flatsByTower: widget.flatsByTower,
-                      language: notifier,
-                      onSelectionChanged: (tower, flat) => setState(() {
-                        _tower = tower;
-                        _flat = flat;
-                      }),
-                    ),
-                    Divider(color: GateStyle.line, height: 28),
-                    GateSection(
-                      Icons.photo_camera_rounded,
-                      t('Visitor Photo', 'आगंतुक की फ़ोटो'),
+                      Icons.phone_rounded,
+                      t('Phone Number', 'फ़ोन नंबर'),
                       suffix: required,
                     ),
-                    _photoCard(hindi),
+                    TextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: IndianMobile.inputFormatters,
+                      textInputAction: TextInputAction.next,
+                      onChanged: _phoneChanged,
+                      decoration:
+                          _field(
+                            t(
+                              '10-digit mobile number',
+                              '10 अंकों का मोबाइल नंबर',
+                            ),
+                            Icons.phone_outlined,
+                            hint: true,
+                          ).copyWith(
+                            errorText: phone.length == 10 && !_phoneOk
+                                ? t(
+                                    'Enter a valid 10-digit mobile number',
+                                    'सही 10 अंकों का मोबाइल नंबर लिखें',
+                                  )
+                                : null,
+                          ),
+                    ),
+                    LookupStatusLine(
+                      lookup: _lookup,
+                      hindi: hindi,
+                      returningText: t('Returning visitor', 'पहले आ चुके हैं'),
+                      newText: t(
+                        'New visitor — fill in the details',
+                        'नए आगंतुक — जानकारी भरें',
+                      ),
+                    ),
                     Divider(color: GateStyle.line, height: 27),
+                    // 2. Name.
                     GateSection(
                       Icons.person_rounded,
                       t('Visitor Name', 'आगंतुक का नाम'),
@@ -234,9 +347,10 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                       ),
                     ),
                     Divider(color: GateStyle.line, height: 27),
+                    // 3. Purpose of visit.
                     GateSection(
                       Icons.sell_rounded,
-                      t('Purpose', 'आने का कारण'),
+                      t('Purpose of Visit', 'आने का कारण'),
                     ),
                     Wrap(
                       spacing: 5,
@@ -246,86 +360,47 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                           _purposeChip(purpose, hindi),
                       ],
                     ),
-                    Divider(color: GateStyle.line, height: 18),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        if (_optionalOpen) FocusScope.of(context).unfocus();
-                        setState(() => _optionalOpen = !_optionalOpen);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 9,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _optionalOpen ? Icons.remove : Icons.add,
-                              color: GateStyle.green,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                _optionalOpen
-                                    ? t(
-                                        'Hide optional fields',
-                                        'वैकल्पिक जानकारी छिपाएँ',
-                                      )
-                                    : t(
-                                        'Add phone or vehicle number (optional)',
-                                        'फ़ोन या गाड़ी नंबर जोड़ें (वैकल्पिक)',
-                                      ),
-                                style: TextStyle(
-                                  color: GateStyle.green,
-                                  decoration: TextDecoration.underline,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            Icon(
-                              _optionalOpen
-                                  ? Icons.expand_less
-                                  : Icons.expand_more,
-                              color: GateStyle.green,
-                            ),
-                          ],
-                        ),
-                      ),
+                    Divider(color: GateStyle.line, height: 27),
+                    // 4. Photo.
+                    GateSection(
+                      Icons.photo_camera_rounded,
+                      t('Visitor Photo', 'आगंतुक की फ़ोटो'),
+                      suffix: required,
                     ),
-                    ClipRect(
-                      child: AnimatedSize(
-                        duration: const Duration(milliseconds: 200),
-                        alignment: Alignment.topCenter,
-                        child: _optionalOpen
-                            ? Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Column(
-                                  children: [
-                                    TextField(
-                                      controller: _phone,
-                                      keyboardType: TextInputType.phone,
-                                      textInputAction: TextInputAction.next,
-                                      decoration: _field(
-                                        t('Phone Number', 'फ़ोन नंबर'),
-                                        Icons.phone_outlined,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    TextField(
-                                      controller: _vehicle,
-                                      textCapitalization:
-                                          TextCapitalization.characters,
-                                      textInputAction: TextInputAction.done,
-                                      decoration: _field(
-                                        t('Vehicle Number', 'गाड़ी नंबर'),
-                                        Icons.directions_car_outlined,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : const SizedBox.shrink(),
+                    _photoCard(hindi),
+                    Divider(color: GateStyle.line, height: 28),
+                    // 5. Related property.
+                    GateSection(
+                      Icons.apartment_rounded,
+                      t(
+                        'Related Property (House / Flat / Villa)',
+                        'किस घर / फ़्लैट / विला में जाना है',
+                      ),
+                      suffix: required,
+                    ),
+                    TowerFlatSelector(
+                      flatsByTower: widget.flatsByTower,
+                      language: notifier,
+                      onSelectionChanged: (tower, flat) => setState(() {
+                        _tower = tower;
+                        _flat = flat;
+                      }),
+                    ),
+                    Divider(color: GateStyle.line, height: 28),
+                    // 6. Vehicle number (optional).
+                    GateSection(
+                      Icons.directions_car_rounded,
+                      t('Vehicle Number', 'गाड़ी नंबर'),
+                      suffix: t('(Optional)', '(वैकल्पिक)'),
+                    ),
+                    TextField(
+                      controller: _vehicle,
+                      textCapitalization: TextCapitalization.characters,
+                      textInputAction: TextInputAction.done,
+                      decoration: _field(
+                        t('e.g. HR 26 AB 1234', 'जैसे HR 26 AB 1234'),
+                        Icons.directions_car_outlined,
+                        hint: true,
                       ),
                     ),
                     Divider(color: GateStyle.line, height: 15),
@@ -356,7 +431,10 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
     return GateTile(
       selected: selected,
       color: selected ? Tokens.accent : GateStyle.sand,
-      onTap: () => setState(() => _purpose = purpose),
+      onTap: () => setState(() {
+        _purpose = purpose;
+        _purposeAutoFilled = false;
+      }),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 45),
         child: Padding(
@@ -372,7 +450,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                   style: TextStyle(
                     color: color,
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -385,6 +463,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
 
   Widget _photoCard(bool hindi) {
     final photo = _photo;
+    final saved = _savedPhotoId;
     final label = _mockPhoto
         ? gateText(
             hindi,
@@ -393,6 +472,12 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
           )
         : photo != null
         ? gateText(hindi, 'Tap to retake photo', 'फिर से फ़ोटो लें')
+        : saved != null
+        ? gateText(
+            hindi,
+            'Photo from last visit • Tap to retake',
+            'पिछली बार की फ़ोटो • फिर से लें',
+          )
         : gateText(
             hindi,
             'Tap to Take Visitor Photo',
@@ -416,6 +501,8 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                   child: Center(child: Icon(Icons.broken_image_outlined)),
                 ),
               )
+            else if (saved != null && !_capturing)
+              SavedPhoto(fileId: saved, height: 108)
             else
               Padding(
                 padding: const EdgeInsets.only(top: 23),
@@ -446,7 +533,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                 style: TextStyle(
                   color: GateStyle.green,
                   fontSize: 17.5,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),

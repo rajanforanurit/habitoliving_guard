@@ -113,42 +113,42 @@ class AppTheme {
       x2Large: sans.copyWith(
         fontSize: Tokens.typeXl,
         height: 1.25,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
       x3Large: sans.copyWith(
         fontSize: Tokens.type2Xl,
         height: 1.2,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
       x4Large: sans.copyWith(
         fontSize: Tokens.type3Xl,
         height: 1.15,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
       x5Large: sans.copyWith(
         fontSize: 48,
         height: 1.1,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
       x6Large: sans.copyWith(
         fontSize: 60,
         height: 1.05,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
       x7Large: sans.copyWith(
         fontSize: 72,
         height: 1.05,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
       x8Large: sans.copyWith(
         fontSize: 96,
         height: 1,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
       x9Large: sans.copyWith(
         fontSize: 144,
         height: 1,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
 
       thin: const TextStyle(fontWeight: FontWeight.w100),
@@ -165,25 +165,25 @@ class AppTheme {
       h1: sans.copyWith(
         fontSize: Tokens.type2Xl,
         height: 1.15,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: -0.2,
       ),
       h2: sans.copyWith(
         fontSize: Tokens.typeXl,
         height: 1.2,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: -0.15,
       ),
       h3: sans.copyWith(
         fontSize: Tokens.typeLg,
         height: 1.3,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: -0.1,
       ),
       h4: sans.copyWith(
         fontSize: Tokens.typeMd,
         height: 1.35,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
       p: sans.copyWith(fontSize: Tokens.typeBase, height: 1.5),
       lead: sans.copyWith(

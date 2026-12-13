@@ -1008,7 +1008,7 @@ class DomesticHelper {
   factory DomesticHelper.fromJson(Map<String, dynamic> json) => DomesticHelper(
     id: asString(json['id']),
     name: asString(json['name'], fallback: 'Helper'),
-    type: humanize(asString(json['type'], fallback: 'MAID')),
+    type: helpTypeLabel(asString(json['helpType'] ?? json['type'], fallback: 'MAID')),
     status: humanize(
       asString(json['status'], fallback: 'PENDING_VERIFICATION'),
     ),

@@ -94,7 +94,7 @@ class _LogTabState extends State<LogTab> {
               style: TextStyle(
                 fontFamily: Tokens.fontFamily,
                 fontSize: Tokens.typeSm,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: Tokens.ink,
               ),
             ),
@@ -157,7 +157,7 @@ class _SectionHeader extends StatelessWidget {
             style: TextStyle(
               fontFamily: Tokens.fontFamily,
               fontSize: Tokens.typeSm,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: Tokens.ink,
             ),
           ),
@@ -204,7 +204,7 @@ class _SummaryPanel extends StatelessWidget {
                           fontFamily: Tokens.fontFamilyFigure,
                           fontSize: Tokens.typeXl,
                           height: 1.05,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: Tokens.ink,
                         ),
                       );
@@ -268,7 +268,7 @@ class _Count<T> extends StatelessWidget {
                     fontFamily: Tokens.fontFamilyFigure,
                     fontSize: Tokens.typeXl,
                     height: 1.05,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: Tokens.ink,
                   ),
                 );

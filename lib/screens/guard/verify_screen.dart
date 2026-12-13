@@ -123,7 +123,7 @@ class _VerifyScreenState extends State<VerifyScreen> {
                     fontFamily: Tokens.fontMono,
                     fontSize: 26,
                     letterSpacing: 6,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                   decoration: const InputDecoration(
                     labelText: 'Pass code',
@@ -249,7 +249,7 @@ class _Verified extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: Tokens.fontFamily,
                   fontSize: Tokens.typeMd,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: Tokens.ink,
                 ),
               ),

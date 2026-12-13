@@ -158,7 +158,7 @@ class _CallContactsScreenState extends State<CallContactsScreen> {
                       p.name,
                       style: TextStyle(
                         fontFamily: Tokens.fontFamily,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: Tokens.ink,
                       ),
                     ),
@@ -229,7 +229,7 @@ class _CallContactsScreenState extends State<CallContactsScreen> {
                       other ?? 'Unknown',
                       style: TextStyle(
                         fontFamily: Tokens.fontFamily,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: Tokens.ink,
                       ),
                     ),

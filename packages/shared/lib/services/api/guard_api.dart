@@ -101,6 +101,49 @@ class GuardApi {
   }
 
   /// Register a walk-in visitor and ask the resident to approve.
+  /// A returning visitor, by phone number: details from their latest visit to
+  /// this society, or `found == false` for a number not seen before.
+  Future<ReturningPerson> lookupVisitor(String mobile) async {
+    final data = await _api.get(
+      '/guard/visitors/lookup',
+      query: {'mobile': mobile.trim()},
+    );
+    final m = reqMap(data, field: 'visitorLookup');
+    return ReturningPerson(
+      found: asBool(m['found']),
+      mobile: asStringOrNull(m['mobile']) ?? mobile.trim(),
+      name: asStringOrNull(m['name']),
+      visitorType: asStringOrNull(m['visitorType']),
+      purpose: asStringOrNull(m['purpose']),
+      company: asStringOrNull(m['company']),
+      vehicleNumber: asStringOrNull(m['vehicleNumber']),
+      photoFileId: asStringOrNull(m['photoFileId']),
+      lastVisitAt: asDateOrNull(m['lastVisitAt']),
+      visits: asIntOrNull(m['visits']) ?? 0,
+    );
+  }
+
+  /// A returning delivery person, by phone number: details from their latest
+  /// delivery in this society, or `found == false` for a new number.
+  Future<ReturningPerson> lookupDelivery(String mobile) async {
+    final data = await _api.get(
+      '/guard/deliveries/lookup',
+      query: {'mobile': mobile.trim()},
+    );
+    final m = reqMap(data, field: 'deliveryLookup');
+    return ReturningPerson(
+      found: asBool(m['found']),
+      mobile: asStringOrNull(m['mobile']) ?? mobile.trim(),
+      name: asStringOrNull(m['agentName']),
+      deliveryType: asStringOrNull(m['deliveryType']),
+      company: asStringOrNull(m['company']),
+      vehicleNumber: asStringOrNull(m['vehicleNumber']),
+      photoFileId: asStringOrNull(m['photoFileId']),
+      lastVisitAt: asDateOrNull(m['lastVisitAt']),
+      visits: asIntOrNull(m['visits']) ?? 0,
+    );
+  }
+
   Future<Visitor> registerVisitor({
     required String name,
     required String flatId,
@@ -216,6 +259,7 @@ class GuardApi {
     String? deliveryType,
     String? agentName,
     String? agentMobile,
+    String? vehicleNumber,
     String? photoFileId,
   }) async {
     final resolvedCompany = company ?? courier;
@@ -233,6 +277,8 @@ class GuardApi {
           'agentName': resolvedAgent,
         if (agentMobile != null && agentMobile.isNotEmpty)
           'agentMobile': agentMobile,
+        if (vehicleNumber != null && vehicleNumber.isNotEmpty)
+          'vehicleNumber': vehicleNumber,
         if (photoFileId != null && photoFileId.isNotEmpty)
           'photoFileId': photoFileId,
         if (note != null && note.isNotEmpty) 'note': note,
@@ -424,4 +470,40 @@ class GuardApi {
     );
     return PageResult.from(data, _api.lastMeta, LostFoundItem.fromJson);
   }
+}
+
+/// What the gate already knows about a phone number: used to pre-fill the
+/// visitor and delivery forms. The guard still checks it and sends it.
+class ReturningPerson {
+  const ReturningPerson({
+    required this.found,
+    required this.mobile,
+    this.name,
+    this.visitorType,
+    this.deliveryType,
+    this.purpose,
+    this.company,
+    this.vehicleNumber,
+    this.photoFileId,
+    this.lastVisitAt,
+    this.visits = 0,
+  });
+
+  final bool found;
+  final String mobile;
+  final String? name;
+
+  /// Visitors: GUEST, CAB_DRIVER, SERVICE_PROVIDER, OTHER…
+  final String? visitorType;
+
+  /// Deliveries: GROCERY, PARCEL, FOOD, COURIER, OTHER…
+  final String? deliveryType;
+  final String? purpose;
+
+  /// Deliveries: the courier / company name.
+  final String? company;
+  final String? vehicleNumber;
+  final String? photoFileId;
+  final DateTime? lastVisitAt;
+  final int visits;
 }

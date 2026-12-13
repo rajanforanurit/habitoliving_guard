@@ -137,7 +137,7 @@ class _Filter extends StatelessWidget {
             style: TextStyle(
               fontFamily: Tokens.fontFamily,
               fontSize: Tokens.typeSm,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w400,
               color: selected ? Tokens.accent : Tokens.inkMuted,
             ),
           ),

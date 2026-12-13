@@ -160,7 +160,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                                 style: TextStyle(
                                   fontFamily: Tokens.fontFamilyFigure,
                                   fontSize: Tokens.type2Xl,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
                                   color: Tokens.inkMuted,
                                 ),
                               ),

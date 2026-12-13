@@ -138,7 +138,7 @@ class GateHomeScreen extends StatelessWidget {
                       () => open(RegisterDeliveryScreen(language: notifier)),
                 ),
                 _Action(
-                  label: t('Maid\nAttendance', 'मेड\nउपस्थिति'),
+                  label: t('Daily Help\nAttendance', 'डेली हेल्प\nउपस्थिति'),
                   symbol: const Icon(Icons.cleaning_services_rounded, size: 44),
                   onTap:
                       onMaidAttendance ??
@@ -215,7 +215,7 @@ class _Header extends StatelessWidget {
                   fontSize: 18.4,
                   height: 1.15,
                   color: GateStyle.green,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               if (society.trim().isNotEmpty)
@@ -229,7 +229,7 @@ class _Header extends StatelessWidget {
                       fontSize: 12.4,
                       height: 1.2,
                       color: GateStyle.muted,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
@@ -274,7 +274,7 @@ class _GuardAvatar extends StatelessWidget {
         style: TextStyle(
           fontSize: 15.4,
           color: GateStyle.green,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -360,7 +360,7 @@ class _RecentActivity extends StatelessWidget {
                   style: TextStyle(
                     color: GateStyle.green,
                     fontSize: 15.6,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -370,7 +370,7 @@ class _RecentActivity extends StatelessWidget {
                   style: TextStyle(
                     color: GateStyle.muted,
                     fontSize: 12.4,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
             ],
@@ -433,7 +433,7 @@ class _ActivityRow extends StatelessWidget {
                 color: GateStyle.ink,
                 fontSize: 13.2,
                 height: 1.3,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
@@ -503,7 +503,7 @@ class _Action extends StatelessWidget {
                     fontSize: 15.2,
                     height: 1.1,
                     color: GateStyle.ink,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),

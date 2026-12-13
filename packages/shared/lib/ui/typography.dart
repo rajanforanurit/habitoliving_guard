@@ -71,14 +71,14 @@ class AppTextStyles {
         fontFamily: _figure,
         fontSize: Tokens.type3Xl,
         height: 1.1,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w500,
         letterSpacing: -0.6,
       ),
       title: sans.copyWith(
         fontFamily: _figure,
         fontSize: Tokens.type2Xl,
         height: 1.2,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: -0.4,
       ),
       figure: sans.copyWith(
@@ -89,7 +89,7 @@ class AppTextStyles {
       figureLarge: sans.copyWith(
         fontFamily: _figure,
         fontSize: Tokens.type2Xl,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: -0.4,
       ),
       caption: sans.copyWith(
@@ -100,24 +100,24 @@ class AppTextStyles {
       label: sans.copyWith(
         fontSize: Tokens.typeSm,
         height: 1.3,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w400,
         color: Tokens.inkMuted,
       ),
       sectionLabel: sans.copyWith(
         fontSize: Tokens.typeXs,
         height: 1.3,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         color: Tokens.inkFaint,
       ),
       button: sans.copyWith(
         fontSize: Tokens.typeBase,
         height: 1.2,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w400,
       ),
       navLabel: sans.copyWith(
         fontSize: Tokens.typeXs,
         height: 1.2,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w400,
       ),
       mono: sans.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
     );

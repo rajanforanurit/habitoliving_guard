@@ -4,6 +4,7 @@ import '../../models/maid.dart';
 import '../../services/api/maids_api.dart';
 import '../../services/app_services.dart';
 import '../../services/media_service.dart';
+import '../../services/phone.dart';
 import 'authed_image.dart';
 
 class MaidAvatar extends StatelessWidget {
@@ -58,6 +59,9 @@ class MaidEditor extends StatefulWidget {
 class _MaidEditorState extends State<MaidEditor> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.maid?.name);
+  late final _mobile = TextEditingController(
+    text: IndianMobile.tenDigits(widget.maid?.mobile),
+  );
   late final _workType = TextEditingController(
     text: widget.maid?.workType == 'Domestic help'
         ? null
@@ -69,6 +73,9 @@ class _MaidEditorState extends State<MaidEditor> {
   List<MaidProperty>? _propertyOptions;
   PickedFile? _photo;
   String? _uploadedPhotoId;
+
+  /// The saved photo should be deleted on save (photos are optional).
+  bool _removePhoto = false;
   String? _error;
   bool _picking = false;
   bool _saving = false;
@@ -88,6 +95,7 @@ class _MaidEditorState extends State<MaidEditor> {
   @override
   void dispose() {
     _name.dispose();
+    _mobile.dispose();
     _workType.dispose();
     super.dispose();
   }
@@ -127,6 +135,7 @@ class _MaidEditorState extends State<MaidEditor> {
         setState(() {
           _photo = photo;
           _uploadedPhotoId = null;
+          _removePhoto = false;
         });
       }
     } catch (error) {
@@ -183,13 +192,6 @@ class _MaidEditorState extends State<MaidEditor> {
     if (_locked || !_form.currentState!.validate()) return;
     final original = widget.maid;
     final photo = _photo;
-    if (!widget.propertiesOnly &&
-        (photo == null && original?.photoFileId == null)) {
-      setState(
-        () => _error = _t('Add a profile photo.', 'प्रोफ़ाइल फ़ोटो जोड़ें।'),
-      );
-      return;
-    }
     final start = _start;
     final end = _end;
     if (!widget.propertiesOnly &&
@@ -241,13 +243,19 @@ class _MaidEditorState extends State<MaidEditor> {
           );
         }
         final name = _name.text.trim();
+        final mobile = _mobile.text.trim();
         final workType = _workType.text.trim();
         final startTime = _toWire(start!);
         final endTime = _toWire(end!);
         final profile = <String, dynamic>{
           if (name != original?.name) 'name': name,
+          if (mobile != IndianMobile.tenDigits(original?.mobile))
+            'mobile': mobile,
           if (workType != original?.workType) 'workType': workType,
-          if (_uploadedPhotoId != null) 'photoFileId': _uploadedPhotoId,
+          if (_uploadedPhotoId != null)
+            'photoFileId': _uploadedPhotoId
+          else if (_removePhoto && original?.photoFileId != null)
+            'photoFileId': null,
           if (startTime != original?.startTime || endTime != original?.endTime)
             'workingHours': {'start': startTime, 'end': endTime},
         };
@@ -274,10 +282,11 @@ class _MaidEditorState extends State<MaidEditor> {
     final photo = _photo;
     final colors = Theme.of(context).colorScheme;
     final title = maid == null
-        ? _t('Add maid', 'मेड जोड़ें')
+        ? _t('Add Daily Help', 'डेली हेल्प जोड़ें')
         : widget.propertiesOnly
         ? _t('Edit properties', 'प्रॉपर्टी बदलें')
-        : 'Edit maid';
+        : _t('Edit Daily Help', 'डेली हेल्प बदलें');
+    final savedPhoto = _removePhoto ? null : maid?.photoFileId;
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
@@ -301,7 +310,7 @@ class _MaidEditorState extends State<MaidEditor> {
                   Row(
                     children: [
                       if (photo == null)
-                        MaidAvatar(photoFileId: maid?.photoFileId, size: 64)
+                        MaidAvatar(photoFileId: savedPhoto, size: 64)
                       else
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
@@ -313,13 +322,36 @@ class _MaidEditorState extends State<MaidEditor> {
                           ),
                         ),
                       const SizedBox(width: 12),
-                      OutlinedButton.icon(
-                        onPressed: _locked ? null : _pickPhoto,
-                        icon: const Icon(Icons.add_a_photo_outlined),
-                        label: Text(
-                          photo == null && maid?.photoFileId == null
-                              ? _t('Add photo', 'फ़ोटो जोड़ें')
-                              : _t('Change photo', 'फ़ोटो बदलें'),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _locked ? null : _pickPhoto,
+                              icon: const Icon(Icons.add_a_photo_outlined),
+                              label: Text(
+                                photo == null && savedPhoto == null
+                                    ? _t(
+                                        'Add photo (optional)',
+                                        'फ़ोटो जोड़ें (वैकल्पिक)',
+                                      )
+                                    : _t('Change photo', 'फ़ोटो बदलें'),
+                              ),
+                            ),
+                            if (photo != null || savedPhoto != null)
+                              TextButton(
+                                onPressed: _locked
+                                    ? null
+                                    : () => setState(() {
+                                        _photo = null;
+                                        _uploadedPhotoId = null;
+                                        _removePhoto = true;
+                                      }),
+                                child: Text(_t('Remove', 'हटाएँ')),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -339,6 +371,23 @@ class _MaidEditorState extends State<MaidEditor> {
                     validator: (value) => (value ?? '').trim().length < 2
                         ? _t('Enter a name.', 'नाम दर्ज करें।')
                         : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _mobile,
+                    enabled: !_locked,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: IndianMobile.inputFormatters,
+                    textInputAction: TextInputAction.next,
+                    maxLength: 10,
+                    decoration: InputDecoration(
+                      labelText: _t('Mobile number', 'मोबाइल नंबर'),
+                      hintText: _t('10 digits', '10 अंक'),
+                      counterText: '',
+                      border: const OutlineInputBorder(),
+                    ),
+                    validator: (value) =>
+                        IndianMobile.validate(value, hindi: widget.hindi),
                   ),
                   const SizedBox(height: 14),
                   TextFormField(

@@ -109,7 +109,7 @@ class _WaitingTabState extends State<WaitingTab> {
                 style: TextStyle(
                   fontFamily: Tokens.fontFamily,
                   fontSize: Tokens.typeLg,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: Tokens.ink,
                 ),
               ),
@@ -185,7 +185,7 @@ class _WaitingTabState extends State<WaitingTab> {
                 style: TextStyle(
                   fontFamily: Tokens.fontFamily,
                   fontSize: Tokens.typeLg,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: Tokens.ink,
                 ),
               ),

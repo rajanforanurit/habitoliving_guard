@@ -223,7 +223,7 @@ class _TypeTile extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: Tokens.fontFamily,
                     fontSize: Tokens.typeSm,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
                     color: selected ? Tokens.danger : Tokens.ink,
                   ),
                 ),

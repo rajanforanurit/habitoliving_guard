@@ -732,11 +732,13 @@ class GateActivity {
     if (isMaidAttendance) {
       final maid = name.trim();
       if (maid.isEmpty) {
-        return hindi ? 'मेड की उपस्थिति दर्ज हुई' : 'Maid attendance recorded';
+        return hindi
+            ? 'डेली हेल्प की उपस्थिति दर्ज हुई'
+            : 'Daily Help attendance recorded';
       }
       return hindi
           ? '$maid की उपस्थिति दर्ज हुई'
-          : 'Maid attendance recorded for $maid';
+          : 'Daily Help attendance recorded for $maid';
     }
     final flat = (flatLabel ?? '').trim();
     final verb = _verb(hindi);
@@ -935,6 +937,7 @@ class ExpectedHelper {
     this.flatLabel,
     this.expectedAt,
     this.checkedIn = false,
+    this.rawType = '',
   });
 
   factory ExpectedHelper.fromJson(Map<String, dynamic> json) {
@@ -942,7 +945,11 @@ class ExpectedHelper {
     return ExpectedHelper(
       id: asString(json['id'] ?? json['assignmentId']),
       name: asString(json['name'], fallback: 'Helper'),
-      type: humanize(
+      rawType: asString(
+        json['helpType'] ?? json['type'],
+        fallback: 'OTHER',
+      ).toUpperCase(),
+      type: helpTypeLabel(
         asString(json['helpType'] ?? json['type'], fallback: 'OTHER'),
       ),
       phone: asStringOrNull(json['phone'] ?? json['mobile']),
@@ -957,6 +964,8 @@ class ExpectedHelper {
   }
 
   final String id;
+  /// Stored type, e.g. MAID (shown as [type] = "Daily Help").
+  final String rawType;
   final String name;
   final String type;
   final String? phone;

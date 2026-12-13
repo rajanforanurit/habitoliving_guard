@@ -239,7 +239,7 @@ class _BriefingCard extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: Tokens.fontFamily,
                     fontSize: Tokens.typeMd,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: Tokens.ink,
                   ),
                 ),
@@ -295,7 +295,7 @@ class _Metric extends StatelessWidget {
               fontFamily: Tokens.fontFamilyFigure,
               fontSize: Tokens.typeXl,
               height: 1.05,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: alert ? Tokens.danger : Tokens.ink,
             ),
           ),
@@ -483,7 +483,7 @@ class _QueueCard<T> extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: Tokens.fontFamily,
                       fontSize: Tokens.typeSm,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: Tokens.ink,
                     ),
                   ),
@@ -534,7 +534,7 @@ class _QueueCard<T> extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: Tokens.fontFamily,
                           fontSize: Tokens.typeSm,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w400,
                           color: Tokens.inkMuted,
                         ),
                       ),
@@ -603,7 +603,7 @@ class _VisitorActions extends StatelessWidget {
               style: TextStyle(
                 fontFamily: Tokens.fontFamily,
                 fontSize: Tokens.typeLg,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: Tokens.ink,
               ),
             ),
@@ -761,7 +761,7 @@ class _PassRow extends StatelessWidget {
               fontFamily: Tokens.fontMono,
               fontSize: Tokens.typeMd,
               letterSpacing: 2,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: Tokens.ink,
             ),
           ),
@@ -799,7 +799,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
         style: TextStyle(
           fontFamily: Tokens.fontFamily,
           fontSize: Tokens.typeMd,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: Tokens.ink,
         ),
       ),

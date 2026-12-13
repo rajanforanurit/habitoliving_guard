@@ -70,7 +70,7 @@ class _DomesticHelpScreenState extends State<DomesticHelpScreen> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           ListRow(
-            title: 'Maid attendance',
+            title: 'Daily Help attendance',
             icon: Icons.fact_check_outlined,
             showChevron: true,
             onTap: () => Navigator.of(context).push<void>(
@@ -138,7 +138,7 @@ class _DomesticHelpScreenState extends State<DomesticHelpScreen> {
                 return ErrorState(compact: true, message: '${snapshot.error}');
               }
               final helpers = snapshot.data
-                  ?.where((worker) => worker.type.toUpperCase() != 'MAID')
+                  ?.where((worker) => worker.rawType != 'MAID')
                   .toList();
               if (helpers == null) return const LinearProgressIndicator();
               if (helpers.isEmpty) {

@@ -101,7 +101,7 @@ class AppScaffold extends StatelessWidget {
                         fontFamily: Tokens.fontFamily,
                         fontSize: Tokens.type2Xl,
                         height: 1.1,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         letterSpacing: -0.5,
                         color: Tokens.ink,
                       ),

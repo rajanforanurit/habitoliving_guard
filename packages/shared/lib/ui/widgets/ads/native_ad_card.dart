@@ -161,7 +161,7 @@ class _NativeAdCardState extends State<NativeAdCard> {
                     style: TextStyle(
                       fontFamily: Tokens.fontFamily,
                       fontSize: Tokens.typeXs,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       letterSpacing: 0.4,
                       color: Tokens.inkFaint,
                     ),

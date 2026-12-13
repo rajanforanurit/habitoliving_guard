@@ -59,7 +59,7 @@ class _UpdateBannerState extends State<UpdateBanner> {
           style: TextStyle(
             fontFamily: Tokens.fontFamily,
             fontSize: Tokens.typeLg,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
             color: Tokens.ink,
           ),
         ),
@@ -122,7 +122,7 @@ class _UpdateBannerState extends State<UpdateBanner> {
               style: TextStyle(
                 fontFamily: Tokens.fontFamily,
                 fontSize: Tokens.typeSm,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: Tokens.accentOn,
               ),
             ),
@@ -193,7 +193,7 @@ class _UpdateBannerState extends State<UpdateBanner> {
                       style: TextStyle(
                         fontFamily: Tokens.fontFamily,
                         fontSize: Tokens.typeSm,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: Tokens.accent,
                       ),
                     ),
@@ -223,7 +223,7 @@ class _UpdateBannerState extends State<UpdateBanner> {
                       style: TextStyle(
                         fontFamily: Tokens.fontFamily,
                         fontSize: Tokens.typeSm,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: Tokens.accentOn,
                       ),
                     ),

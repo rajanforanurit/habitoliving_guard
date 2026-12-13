@@ -202,7 +202,7 @@ class _Choice extends StatelessWidget {
             style: TextStyle(
               fontFamily: Tokens.fontFamily,
               fontSize: Tokens.typeXs,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: selected ? Tokens.accentOn : Tokens.inkMuted,
             ),
           ),

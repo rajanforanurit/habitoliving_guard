@@ -14,6 +14,7 @@ import 'package:habitoliving_shared/services/session.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
 import 'package:habitoliving_shared/ui/typography.dart';
 import 'screens/auth_gate.dart';
+import 'screens/guard/tower_flat_selector.dart' show GateStyle;
 
 // In-app updater: disabled for now. Re-enable by uncommenting the import and
 // the UpdateBanner mount below (search for "updater").
@@ -195,6 +196,8 @@ class _HabitoAppState extends State<HabitoApp> {
       return style.copyWith(
         fontFamily: Tokens.fontFamily,
         fontSize: size == null ? null : size * factor,
+        // The Guard App uses type about 25% lighter than the platform default.
+        fontWeight: GateStyle.lighter(style.fontWeight),
       );
     }
 
@@ -277,7 +280,7 @@ Future<bool> confirmDialog(
         style: TextStyle(
           fontFamily: Tokens.fontFamily,
           fontSize: Tokens.typeMd,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: Tokens.ink,
         ),
       ),

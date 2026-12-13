@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart' hide PickedFile;
 import '../../app.dart';
 import 'package:habitoliving_shared/services/app_services.dart';
 import 'package:habitoliving_shared/services/media_service.dart';
+import 'package:habitoliving_shared/services/phone.dart';
 import 'package:habitoliving_shared/ui/icons.dart';
 import 'package:habitoliving_shared/ui/spacing.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
@@ -256,9 +257,11 @@ class _VisitorRegisterScreenState extends State<VisitorRegisterScreen> {
             SizedBox(height: Tokens.space3),
             TextFormField(
               controller: _phone,
-              keyboardType: TextInputType.phone,
+              keyboardType: TextInputType.number,
+              inputFormatters: IndianMobile.inputFormatters,
+              validator: (v) => IndianMobile.validateOptional(v),
               decoration: const InputDecoration(
-                labelText: 'Phone (optional)',
+                labelText: 'Mobile number (optional)',
                 prefixIcon: AppIcon(Icons2.phone, size: IconSize.inline),
               ),
             ),
@@ -440,7 +443,7 @@ class _PhotoField extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: Tokens.fontFamily,
                     fontSize: Tokens.typeSm,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: Tokens.ink,
                   ),
                 ),
@@ -514,7 +517,7 @@ class _ChosenFlat extends StatelessWidget {
               style: TextStyle(
                 fontFamily: Tokens.fontFamily,
                 fontSize: Tokens.typeSm,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w400,
                 color: Tokens.accent,
               ),
             ),

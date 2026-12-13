@@ -11,7 +11,6 @@ import '../lost_found_screen.dart';
 import '../notifications_inbox_screen.dart';
 import '../settings_screen.dart';
 import 'alerts_tab.dart';
-import '../calls/call_contacts_screen.dart';
 import 'deliveries_tab.dart';
 import 'domestic_help_screen.dart';
 import 'emergency_entry_screen.dart';
@@ -109,8 +108,9 @@ class GuardMoreList extends StatelessWidget {
           link('Shift log', Icons2.audit, const LogTab()),
           link('Lost & found', Icons2.lostFound, const LostFoundScreen()),
         ]),
+        // In-app calls are on the Home screen only (the Call button), so they
+        // are not repeated here.
         _section('Contacts and updates', [
-          link('In-app calls', Icons2.phone, const CallContactsScreen()),
           link(
             'Helpdesk directory',
             Icons2.directory,
@@ -190,7 +190,7 @@ class _ProfileCard extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: Tokens.fontFamily,
                       fontSize: Tokens.typeBase,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: Tokens.ink,
                     ),
                   ),

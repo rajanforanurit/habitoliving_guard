@@ -140,7 +140,7 @@ extension SectionLabelStyle on BuildContext {
     fontFamily: Tokens.fontFamily,
     fontSize: Tokens.typeXs,
     height: 1.3,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w500,
     color: Tokens.inkFaint,
   );
 }

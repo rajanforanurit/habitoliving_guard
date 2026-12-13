@@ -67,7 +67,7 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: color, fontWeight: FontWeight.w800),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -110,7 +110,7 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                           color: GateStyle.green,
                           fontSize: 36.8,
                           height: 1,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -255,7 +255,7 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                                               i < _code.length ? _code[i] : '',
                                               style: TextStyle(
                                                 color: GateStyle.green,
-                                                fontWeight: FontWeight.w900,
+                                                fontWeight: FontWeight.w700,
                                                 fontSize: 35,
                                               ),
                                             ),
@@ -333,7 +333,7 @@ class _VerifyPassScreenState extends State<VerifyPassScreen> {
                                     style: TextStyle(
                                       color: GateStyle.green,
                                       fontSize: 14.7,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   Text(

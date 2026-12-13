@@ -212,8 +212,9 @@ class _VisitorRegisterFlowState extends State<_VisitorRegisterFlow> {
     setState(() => _busy = true);
     try {
       final flatId = await resolveGateFlatId(_directory!, submission.flat);
-      final photo = _photo;
-      String? photoFileId;
+      final photo = submission.photo == null ? null : _photo;
+      // A returning visitor's saved photo is reused when no new one was taken.
+      String? photoFileId = submission.savedPhotoFileId;
       if (photo != null) {
         photoFileId = await AppServices.instance.media.upload(
           photo,
@@ -273,6 +274,7 @@ class _VisitorRegisterFlowState extends State<_VisitorRegisterFlow> {
       language: gateIsHindi,
       isSubmitting: _busy,
       onCapturePhoto: _capture,
+      onLookupPhone: AppServices.instance.guard.lookupVisitor,
       onSubmit: _submit,
     );
   }
@@ -354,12 +356,17 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
     setState(() => _busy = true);
     try {
       final flatId = await resolveGateFlatId(_directory!, submission.flat);
-      if (_photo case final photo?) {
+      String? photoFileId;
+      if (submission.tookPhoto && _photo != null) {
         _uploadedPhotoId ??= await AppServices.instance.media.upload(
-          photo,
+          _photo!,
           purpose: UploadPurpose.visitor,
           visibility: 'PRIVATE',
         );
+        photoFileId = _uploadedPhotoId;
+      } else {
+        // A returning delivery person's saved photo, kept by the guard.
+        photoFileId = submission.savedPhotoFileId;
       }
       if (!mounted) return;
       final delivery = await AppServices.instance.guard.registerDelivery(
@@ -367,7 +374,8 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
         company: company,
         agentName: submission.agentName,
         agentMobile: submission.agentMobile,
-        photoFileId: _uploadedPhotoId,
+        vehicleNumber: submission.vehicle,
+        photoFileId: photoFileId,
         deliveryType: _deliveryType(submission.category),
       );
       if (!mounted) return;
@@ -413,6 +421,7 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
       isSubmitting: _busy,
       onSubmit: _submit,
       onCapturePhoto: _capture,
+      onLookupPhone: AppServices.instance.guard.lookupDelivery,
     );
   }
 }
@@ -547,7 +556,7 @@ class _VisitorGateActionSheetState extends State<_VisitorGateActionSheet> {
                     style: TextStyle(
                       color: GateStyle.green,
                       fontSize: 18.4,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),

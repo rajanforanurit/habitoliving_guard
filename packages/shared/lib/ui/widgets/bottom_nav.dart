@@ -132,7 +132,7 @@ class _Item extends StatelessWidget {
                 fontFamily: Tokens.fontFamily,
                 fontSize: 10.5,
                 height: 1.1,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
                 color: color,
               ),
             ),

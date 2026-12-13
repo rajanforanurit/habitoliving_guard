@@ -70,7 +70,7 @@ class _DeliveriesTabState extends State<DeliveriesTab> {
           style: TextStyle(
             fontFamily: Tokens.fontFamily,
             fontSize: Tokens.typeSm,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ),
@@ -170,7 +170,7 @@ class _Chip extends StatelessWidget {
             style: TextStyle(
               fontFamily: Tokens.fontFamily,
               fontSize: Tokens.typeXs,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: selected ? Tokens.accentOn : Tokens.inkMuted,
             ),
           ),
@@ -262,7 +262,7 @@ class _DeliveryRowState extends State<_DeliveryRow> {
                   style: TextStyle(
                     fontFamily: Tokens.fontFamily,
                     fontSize: Tokens.typeSm,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: Tokens.ink,
                   ),
                 ),
@@ -432,7 +432,7 @@ class _Action extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: Tokens.fontFamily,
                   fontSize: Tokens.typeXs,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   color: color,
                 ),
               ),
@@ -478,7 +478,7 @@ class _PromptState extends State<_Prompt> {
         style: TextStyle(
           fontFamily: Tokens.fontFamily,
           fontSize: Tokens.typeMd,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: Tokens.ink,
         ),
       ),

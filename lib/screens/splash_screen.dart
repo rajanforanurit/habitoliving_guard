@@ -55,7 +55,7 @@ class _Wordmark extends StatelessWidget {
             style: TextStyle(
               fontFamily: Tokens.fontFamilyFigure,
               fontSize: 25.8,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               color: Tokens.accentOn,
             ),
           ),
@@ -66,7 +66,7 @@ class _Wordmark extends StatelessWidget {
           style: TextStyle(
             fontFamily: Tokens.fontFamilyFigure,
             fontSize: Tokens.typeLg,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
             letterSpacing: -0.3,
             color: Tokens.ink,
           ),

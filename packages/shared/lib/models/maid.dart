@@ -18,6 +18,7 @@ class MaidProfile {
     required this.name,
     required this.workType,
     required this.status,
+    this.mobile,
     this.photoFileId,
     this.startTime,
     this.endTime,
@@ -31,6 +32,7 @@ class MaidProfile {
       name: reqString(json['name'], field: 'name'),
       workType: reqString(json['workType'], field: 'workType'),
       status: reqString(json['status'], field: 'status'),
+      mobile: asStringOrNull(json['mobile']),
       photoFileId: asStringOrNull(json['photoFileId']),
       startTime: asStringOrNull(hours['start']),
       endTime: asStringOrNull(hours['end']),
@@ -42,6 +44,9 @@ class MaidProfile {
   final String name;
   final String workType;
   final String status;
+
+  /// Registered 10-digit mobile number (older records may have none).
+  final String? mobile;
   final String? photoFileId;
   final String? startTime;
   final String? endTime;
@@ -50,6 +55,7 @@ class MaidProfile {
   bool matches(String query) =>
       name.toLowerCase().contains(query) ||
       workType.toLowerCase().contains(query) ||
+      (mobile ?? '').contains(query) ||
       properties.any(
         (property) => property.label.toLowerCase().contains(query),
       );
