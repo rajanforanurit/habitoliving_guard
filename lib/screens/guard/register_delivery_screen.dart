@@ -179,7 +179,6 @@ class RegisterDeliveryScreen extends StatefulWidget {
   const RegisterDeliveryScreen({
     super.key,
     this.flatsByTower = const {},
-    this.flatIds = const {},
     this.language,
     this.initialBrand,
     this.onBack,
@@ -190,7 +189,6 @@ class RegisterDeliveryScreen extends StatefulWidget {
   });
 
   final Map<String, List<String>> flatsByTower;
-  final Map<String, String> flatIds;
   final ValueNotifier<bool>? language;
   final DeliveryBrand? initialBrand;
   final VoidCallback? onBack;
@@ -222,7 +220,6 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
   DeliveryBrand? _brand;
   DeliveryCategory? _category;
   bool _purposeAutoFilled = false;
-  bool _propertyAutoFilled = false;
 
   @override
   void initState() {
@@ -244,7 +241,9 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
     super.dispose();
   }
 
-  void _onLookup() => _fill(_lookup.person);
+  void _onLookup() {
+    if (mounted) setState(() {});
+  }
 
   String get _phone => _agentMobile.text.trim();
 
@@ -256,12 +255,17 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
       _category != null &&
       _agentName.text.trim().length >= 2 &&
       IndianMobile.isValid(_phone) &&
-      _lookup.state != LookupState.checking &&
       (_brand != DeliveryBrand.other || _courier.text.trim().length >= 2);
 
-  void _phoneChanged(String value) {
+  Future<void> _phoneChanged(String value) async {
     setState(() {});
-    _lookup.check(value);
+    final person = await _lookup.check(value);
+    if (!mounted) return;
+    if (!IndianMobile.isValid(value)) {
+      if (_lookup.state == LookupState.idle) _fill(null);
+      return;
+    }
+    if (person != null) _fill(person.found ? person : null);
   }
 
   /// Fills the form from [person], or clears earlier auto-filled values when
@@ -286,37 +290,7 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
         _purposeAutoFilled = false;
       }
       if (_photo == null) _savedPhotoId = person?.photoFileId;
-      if (_propertyAutoFilled || (_tower == null && person != null)) {
-        final property = findGateProperty(
-          flatId: person?.flatId,
-          flatLabel: person?.flatLabel,
-          flatIds: widget.flatIds,
-          flatsByTower: widget.flatsByTower,
-        );
-        _tower = property?.$1;
-        _flat = property?.$2;
-        _propertyAutoFilled = property != null;
-      }
     });
-  }
-
-  @override
-  void didUpdateWidget(covariant RegisterDeliveryScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (identical(oldWidget.flatsByTower, widget.flatsByTower)) return;
-    final flat = _flat;
-    if (flat == null) {
-      if (!widget.flatsByTower.containsKey(_tower)) _tower = null;
-      return;
-    }
-    final property = findGateProperty(
-      flatId: oldWidget.flatIds[flat],
-      flatLabel: flat,
-      flatIds: widget.flatIds,
-      flatsByTower: widget.flatsByTower,
-    );
-    _tower = property?.$1;
-    _flat = property?.$2;
   }
 
   void _submit() {
@@ -611,13 +585,10 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
                     ),
                     TowerFlatSelector(
                       flatsByTower: widget.flatsByTower,
-                      selectedTower: _tower,
-                      selectedFlat: _flat,
                       language: notifier,
                       onSelectionChanged: (tower, flat) => setState(() {
                         _tower = tower;
                         _flat = flat;
-                        _propertyAutoFilled = false;
                       }),
                     ),
                     Divider(color: GateStyle.line, height: 28),

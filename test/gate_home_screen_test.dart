@@ -68,10 +68,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(
-      find.text('Daily Help attendance recorded for Rani'),
-      findsOneWidget,
-    );
+    expect(find.text('Maid attendance recorded for Rani'), findsOneWidget);
     expect(find.text('Visitor approved by A-103 for Ramesh'), findsOneWidget);
     expect(find.text('Delivery approved from A-101 for Zepto'), findsOneWidget);
   });

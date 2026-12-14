@@ -69,20 +69,13 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Daily Help\nAttendance'));
+    await tester.tap(find.text('Maid\nAttendance'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Daily Help'), findsOneWidget);
-    expect(find.text('Attendance'), findsNothing);
     expect(find.text('Mina Sharma'), findsOneWidget);
     expect(find.text('Cleaning'), findsOneWidget);
-    expect(find.byTooltip('Add Daily Help'), findsOneWidget);
+    expect(find.byTooltip('Add maid'), findsOneWidget);
     expect(find.text('Mark present'), findsNothing);
-
-    final edit = tester.getCenter(find.byTooltip('Edit properties'));
-    final calendar = tester.getCenter(find.byTooltip('Choose a date'));
-    expect(calendar.dx, edit.dx);
-    expect(calendar.dy, greaterThan(edit.dy));
 
     await tester.tap(find.text('Choose a date'));
     await tester.pumpAndSettle();

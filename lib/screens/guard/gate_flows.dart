@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
@@ -8,7 +6,6 @@ import 'package:habitoliving_shared/models/society.dart';
 import 'package:habitoliving_shared/services/app_services.dart';
 import 'package:habitoliving_shared/services/format.dart';
 import 'package:habitoliving_shared/services/media_service.dart';
-import 'package:habitoliving_shared/services/socket_service.dart';
 import 'qr_scanner_view.dart';
 import 'register_delivery_screen.dart';
 import 'register_visitor_screen.dart';
@@ -47,15 +44,6 @@ class GateDirectory {
   }
 
   static void clear() => _cache = null;
-
-  static void Function() onLayoutChanged(Future<void> Function() reload) {
-    final services = AppServices.instance;
-    return services.socket.on(Events.propertyInfoChanged, (event) {
-      if (event.data['societyId'] != services.session.activeSocietyId) return;
-      clear();
-      unawaited(reload());
-    });
-  }
 }
 
 Future<String> resolveGateFlatId(
@@ -168,33 +156,23 @@ class _VisitorRegisterFlowState extends State<_VisitorRegisterFlow> {
   Object? _error;
   PickedFile? _photo;
   bool _busy = false;
-  int _directoryRequest = 0;
-  late final void Function() _stopLayoutUpdates;
 
   @override
   void initState() {
     super.initState();
-    _stopLayoutUpdates = GateDirectory.onLayoutChanged(_load);
     _load();
   }
 
-  @override
-  void dispose() {
-    _stopLayoutUpdates();
-    super.dispose();
-  }
-
   Future<void> _load() async {
-    final request = ++_directoryRequest;
     try {
       final directory = await GateDirectory.load();
-      if (!mounted || request != _directoryRequest) return;
+      if (!mounted) return;
       setState(() {
         _directory = directory;
         _error = null;
       });
     } catch (e) {
-      if (!mounted || request != _directoryRequest) return;
+      if (!mounted) return;
       setState(() => _error = e);
     }
   }
@@ -250,7 +228,7 @@ class _VisitorRegisterFlowState extends State<_VisitorRegisterFlow> {
         flatId: flatId,
         phone: submission.phone,
         visitorType: _visitorType(submission.purpose),
-        purpose: submission.purposeDetails ?? submission.purpose.english,
+        purpose: submission.purpose.english,
         vehicleNumber: submission.vehicle,
         photoFileId: photoFileId,
       );
@@ -293,7 +271,6 @@ class _VisitorRegisterFlowState extends State<_VisitorRegisterFlow> {
     }
     return RegisterVisitorScreen(
       flatsByTower: directory.flatsByTower,
-      flatIds: directory.flatIds,
       language: gateIsHindi,
       isSubmitting: _busy,
       onCapturePhoto: _capture,
@@ -320,33 +297,23 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
   bool _busy = false;
   PickedFile? _photo;
   String? _uploadedPhotoId;
-  int _directoryRequest = 0;
-  late final void Function() _stopLayoutUpdates;
 
   @override
   void initState() {
     super.initState();
-    _stopLayoutUpdates = GateDirectory.onLayoutChanged(_load);
     _load();
   }
 
-  @override
-  void dispose() {
-    _stopLayoutUpdates();
-    super.dispose();
-  }
-
   Future<void> _load() async {
-    final request = ++_directoryRequest;
     try {
       final directory = await GateDirectory.load();
-      if (!mounted || request != _directoryRequest) return;
+      if (!mounted) return;
       setState(() {
         _directory = directory;
         _error = null;
       });
     } catch (e) {
-      if (!mounted || request != _directoryRequest) return;
+      if (!mounted) return;
       setState(() => _error = e);
     }
   }
@@ -450,7 +417,6 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
     }
     return RegisterDeliveryScreen(
       flatsByTower: directory.flatsByTower,
-      flatIds: directory.flatIds,
       language: gateIsHindi,
       isSubmitting: _busy,
       onSubmit: _submit,

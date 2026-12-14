@@ -309,21 +309,72 @@ class GateTile extends StatelessWidget {
   }
 }
 
-class TowerFlatSelector extends StatelessWidget {
+class TowerFlatSelector extends StatefulWidget {
   const TowerFlatSelector({
     super.key,
     required this.flatsByTower,
     required this.onSelectionChanged,
-    this.selectedTower,
-    this.selectedFlat,
     this.language,
   });
 
   final Map<String, List<String>> flatsByTower;
   final void Function(String? tower, String? flat) onSelectionChanged;
-  final String? selectedTower;
-  final String? selectedFlat;
   final ValueNotifier<bool>? language;
+
+  @override
+  State<TowerFlatSelector> createState() => _TowerFlatSelectorState();
+}
+
+class _TowerFlatSelectorState extends State<TowerFlatSelector> {
+  String? _tower;
+  String? _flat;
+  var _notification = 0;
+
+  void _reconcile() {
+    final towers = widget.flatsByTower;
+    final tower = towers.length == 1
+        ? towers.keys.single
+        : towers.containsKey(_tower)
+        ? _tower
+        : null;
+    if (tower != _tower || !(towers[tower]?.contains(_flat) ?? false)) {
+      _flat = null;
+    }
+    _tower = tower;
+  }
+
+  void _notifyAfterBuild() {
+    final notification = ++_notification;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && notification == _notification) {
+        widget.onSelectionChanged(_tower, _flat);
+      }
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _reconcile();
+    if (_tower != null) _notifyAfterBuild();
+  }
+
+  @override
+  void didUpdateWidget(covariant TowerFlatSelector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final previous = (_tower, _flat);
+    _reconcile();
+    if (previous != (_tower, _flat)) _notifyAfterBuild();
+  }
+
+  void _select(String? tower, String? flat) {
+    _notification++;
+    setState(() {
+      _tower = tower;
+      _flat = flat;
+    });
+    widget.onSelectionChanged(tower, flat);
+  }
 
   Widget _grid(
     List<String> items,
@@ -374,34 +425,29 @@ class TowerFlatSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: language ?? gateIsHindi,
+    valueListenable: widget.language ?? gateIsHindi,
     builder: (context, hindi, _) {
-      final tower = flatsByTower.length == 1
-          ? flatsByTower.keys.single
-          : flatsByTower.containsKey(selectedTower)
-          ? selectedTower
-          : null;
-      final flats = flatsByTower[tower] ?? const <String>[];
-      final flat = flats.contains(selectedFlat) ? selectedFlat : null;
+      final tower = _tower;
+      final flats = widget.flatsByTower[tower] ?? const <String>[];
       String towerLabel(String value) => hindi && value.startsWith('Tower ')
           ? 'टावर ${value.substring(6)}'
           : value;
 
-      if (flatsByTower.isEmpty) {
+      if (widget.flatsByTower.isEmpty) {
         return Text(
           gateText(hindi, 'No towers available', 'कोई टावर उपलब्ध नहीं है'),
         );
       }
       if (tower == null) {
         return _grid(
-          flatsByTower.keys.toList(),
+          widget.flatsByTower.keys.toList(),
           3,
           towerLabel,
-          (value) => onSelectionChanged(value, null),
+          (value) => _select(value, null),
           const ValueKey('towers'),
         );
       }
-      if (flat != null) {
+      if (_flat != null) {
         final flatLabel = gateText(hindi, 'Flat', 'फ़्लैट');
         return Container(
           padding: const EdgeInsets.only(left: 12, right: 4),
@@ -413,7 +459,7 @@ class TowerFlatSelector extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${towerLabel(tower)}  •  $flatLabel $flat',
+                  '${towerLabel(tower)}  •  $flatLabel $_flat',
                   style: TextStyle(
                     color: GateStyle.green,
                     fontWeight: FontWeight.w600,
@@ -422,7 +468,7 @@ class TowerFlatSelector extends StatelessWidget {
               ),
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: GateStyle.green),
-                onPressed: () => onSelectionChanged(tower, null),
+                onPressed: () => _select(tower, null),
                 child: Text(gateText(hindi, 'Change', 'बदलें')),
               ),
             ],
@@ -447,8 +493,8 @@ class TowerFlatSelector extends StatelessWidget {
             ),
             side: BorderSide.none,
             shape: const StadiumBorder(),
-            onDeleted: flatsByTower.length > 1
-                ? () => onSelectionChanged(null, null)
+            onDeleted: widget.flatsByTower.length > 1
+                ? () => _select(null, null)
                 : null,
           ),
           const SizedBox(height: 6),
@@ -465,7 +511,7 @@ class TowerFlatSelector extends StatelessWidget {
               flats,
               4,
               (value) => value,
-              (value) => onSelectionChanged(tower, value),
+              (value) => _select(tower, value),
               ValueKey(tower),
             ),
         ],

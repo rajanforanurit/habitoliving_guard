@@ -32,7 +32,6 @@ class VisitorSubmission {
     this.savedPhotoFileId,
     this.phone,
     this.vehicle,
-    this.purposeDetails,
   });
 
   final String tower;
@@ -48,7 +47,6 @@ class VisitorSubmission {
   final String? savedPhotoFileId;
   final String? phone;
   final String? vehicle;
-  final String? purposeDetails;
 }
 
 /// The visitor type the backend stores for each purpose chip.
@@ -82,7 +80,6 @@ class RegisterVisitorScreen extends StatefulWidget {
   const RegisterVisitorScreen({
     super.key,
     this.flatsByTower = const {},
-    this.flatIds = const {},
     this.language,
     this.onBack,
     this.onCapturePhoto,
@@ -92,7 +89,6 @@ class RegisterVisitorScreen extends StatefulWidget {
   });
 
   final Map<String, List<String>> flatsByTower;
-  final Map<String, String> flatIds;
   final ValueNotifier<bool>? language;
   final VoidCallback? onBack;
 
@@ -112,13 +108,10 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _vehicle = TextEditingController();
-  final _purposeDetails = TextEditingController();
   late final _lookup = PhoneLookup(widget.onLookupPhone);
   final _autoFill = AutoFill();
   var _purpose = VisitorPurpose.guest;
   var _purposeAutoFilled = false;
-  var _purposeSelected = false;
-  var _propertyAutoFilled = false;
   var _capturing = false;
   var _mockPhoto = false;
   ImageProvider<Object>? _photo;
@@ -130,9 +123,8 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
   bool get _ready =>
       _tower != null &&
       _flat != null &&
-      _name.text.trim().length >= 2 &&
+      _name.text.trim().isNotEmpty &&
       _phoneOk &&
-      _lookup.state != LookupState.checking &&
       _hasPhoto;
 
   /// The phone number identifies the visitor, so it is required.
@@ -151,15 +143,23 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
     _name.dispose();
     _phone.dispose();
     _vehicle.dispose();
-    _purposeDetails.dispose();
     super.dispose();
   }
 
-  void _onLookup() => _fill(_lookup.person);
+  void _onLookup() {
+    if (mounted) setState(() {});
+  }
 
-  void _phoneChanged(String value) {
+  Future<void> _phoneChanged(String value) async {
     setState(() {});
-    _lookup.check(value);
+    final person = await _lookup.check(value);
+    if (!mounted) return;
+    if (!IndianMobile.isValid(value)) {
+      // The number is no longer complete: drop what an earlier lookup filled.
+      if (_lookup.state == LookupState.idle) _fill(null);
+      return;
+    }
+    if (person != null) _fill(person.found ? person : null);
   }
 
   /// Fills the form from [person], or clears earlier auto-filled values when
@@ -168,55 +168,17 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
     setState(() {
       _autoFill.put(_name, person?.name);
       _autoFill.put(_vehicle, person?.vehicleNumber);
-      if (person != null && !_purposeSelected) {
+      if (person != null) {
         _purpose = visitorPurposeFor(person.visitorType, person.purpose);
-        final description = person.purpose?.trim();
-        _autoFill.put(
-          _purposeDetails,
-          description?.toLowerCase() == _purpose.english.toLowerCase()
-              ? null
-              : description,
-        );
         _purposeAutoFilled = true;
       } else if (_purposeAutoFilled) {
         _purpose = VisitorPurpose.guest;
-        _autoFill.put(_purposeDetails, null);
         _purposeAutoFilled = false;
       }
       // A photo taken today always wins over a saved one.
       if (_photo == null && !_mockPhoto) _savedPhotoId = person?.photoFileId;
       if (person == null) _savedPhotoId = null;
-      if (_propertyAutoFilled || (_tower == null && person != null)) {
-        final property = findGateProperty(
-          flatId: person?.flatId,
-          flatLabel: person?.flatLabel,
-          flatIds: widget.flatIds,
-          flatsByTower: widget.flatsByTower,
-        );
-        _tower = property?.$1;
-        _flat = property?.$2;
-        _propertyAutoFilled = property != null;
-      }
     });
-  }
-
-  @override
-  void didUpdateWidget(covariant RegisterVisitorScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (identical(oldWidget.flatsByTower, widget.flatsByTower)) return;
-    final flat = _flat;
-    if (flat == null) {
-      if (!widget.flatsByTower.containsKey(_tower)) _tower = null;
-      return;
-    }
-    final property = findGateProperty(
-      flatId: oldWidget.flatIds[flat],
-      flatLabel: flat,
-      flatIds: widget.flatIds,
-      flatsByTower: widget.flatsByTower,
-    );
-    _tower = property?.$1;
-    _flat = property?.$2;
   }
 
   Future<void> _capture() async {
@@ -276,7 +238,6 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
         savedPhotoFileId: _photo == null ? _savedPhotoId : null,
         phone: optional(_phone),
         vehicle: optional(_vehicle),
-        purposeDetails: optional(_purposeDetails),
       ),
     );
   }
@@ -399,18 +360,6 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                           _purposeChip(purpose, hindi),
                       ],
                     ),
-                    if (_purpose == VisitorPurpose.other ||
-                        _purposeDetails.text.isNotEmpty) ...[
-                      const SizedBox(height: Tokens.space2),
-                      TextField(
-                        controller: _purposeDetails,
-                        maxLength: 200,
-                        decoration: _field(
-                          t('Purpose details', 'आने का विवरण'),
-                          Icons.short_text_rounded,
-                        ),
-                      ),
-                    ],
                     Divider(color: GateStyle.line, height: 27),
                     // 4. Photo.
                     GateSection(
@@ -431,13 +380,10 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                     ),
                     TowerFlatSelector(
                       flatsByTower: widget.flatsByTower,
-                      selectedTower: _tower,
-                      selectedFlat: _flat,
                       language: notifier,
                       onSelectionChanged: (tower, flat) => setState(() {
                         _tower = tower;
                         _flat = flat;
-                        _propertyAutoFilled = false;
                       }),
                     ),
                     Divider(color: GateStyle.line, height: 28),
@@ -487,9 +433,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
       color: selected ? Tokens.accent : GateStyle.sand,
       onTap: () => setState(() {
         _purpose = purpose;
-        _autoFill.put(_purposeDetails, null);
         _purposeAutoFilled = false;
-        _purposeSelected = true;
       }),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 45),
