@@ -20,6 +20,7 @@ class _EmergencyEntryScreenState extends State<EmergencyEntryScreen> {
   final _name = TextEditingController();
   final _reason = TextEditingController();
   late Future<SocietyPropertyInfo> _directory = GateDirectory.load();
+  String? _tower;
   String? _flat;
   String _purpose = 'Ambulance';
   bool _busy = false;
@@ -81,7 +82,12 @@ class _EmergencyEntryScreenState extends State<EmergencyEntryScreen> {
               const SizedBox(height: 12),
               TowerFlatSelector(
                 flatsByTower: directory.flatsByTower,
-                onSelectionChanged: (_, flat) => setState(() => _flat = flat),
+                selectedTower: _tower,
+                selectedFlat: _flat,
+                onSelectionChanged: (tower, flat) => setState(() {
+                  _tower = tower;
+                  _flat = flat;
+                }),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(

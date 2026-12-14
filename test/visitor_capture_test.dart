@@ -62,27 +62,40 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('A-101'));
+    final phone = find.widgetWithText(TextField, '10-digit mobile number');
+    final name = find.widgetWithText(TextField, "Enter visitor's full name");
+    await tester.enterText(phone, '9876543210');
+    await tester.enterText(name, 'Test Visitor');
+    tester.testTextInput.hide();
     await tester.pump();
-    await tester.enterText(find.byType(TextField).first, 'Test Visitor');
     await tester.ensureVisible(find.text('Tap to Take Visitor Photo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tap to Take Visitor Photo'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Use photo'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, 600));
-    await tester.pumpAndSettle();
-    expect(find.text('Tower A  •  Flat A-101'), findsOneWidget);
-    expect(find.text('Test Visitor'), findsOneWidget);
     expect(find.text('Tap to retake photo'), findsOneWidget);
     await tester.tap(find.text('Tap to retake photo'));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Tap to retake photo'), findsOneWidget);
+    final form = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final flat = find.text('A-101').hitTestable();
+    await tester.scrollUntilVisible(flat, 120, scrollable: form);
+    await tester.pumpAndSettle();
+    await tester.tap(flat);
+    await tester.pumpAndSettle();
+    expect(find.text('Tower A  •  Flat A-101'), findsOneWidget);
     await tester.tap(find.text('Send for Approval'));
     expect(submitted?.flat, 'A-101');
     expect(submitted?.name, 'Test Visitor');
+    expect(submitted?.phone, '9876543210');
     expect(submitted?.photo, photo);
   });
 }

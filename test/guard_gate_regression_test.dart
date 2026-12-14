@@ -227,11 +227,20 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('A-101'));
+      final phone = find.widgetWithText(TextField, '10-digit mobile number');
+      final name = find.widgetWithText(
+        TextField,
+        "Delivery person's full name",
+      );
+      await tester.enterText(phone, '9876543210');
+      await tester.enterText(name, 'Sima Roy');
+      tester.testTextInput.hide();
       await tester.pumpAndSettle();
 
-      final grid = find.byType(GridView);
-      final indiaPost = find.text('India Post');
+      final grid = find.byType(GridView).first;
+      await tester.ensureVisible(grid);
+      await tester.pumpAndSettle();
+      final indiaPost = find.text('India Post').hitTestable();
       await tester.scrollUntilVisible(
         indiaPost,
         100,
@@ -240,6 +249,7 @@ void main() {
           matching: find.byType(Scrollable),
         ),
       );
+      await tester.pumpAndSettle();
       await tester.tap(indiaPost);
       await tester.pump();
       final form = find
@@ -248,23 +258,18 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      final name = find.widgetWithText(TextField, 'Full name');
-      await tester.scrollUntilVisible(name, 120, scrollable: form);
+      final flat = find.text('A-101').hitTestable();
+      await tester.scrollUntilVisible(flat, 120, scrollable: form);
       await tester.pumpAndSettle();
-      await tester.enterText(name, 'Sima Roy');
-      final phone = find.widgetWithText(TextField, 'Phone number (optional)');
-      await tester.scrollUntilVisible(phone, 60, scrollable: form);
+      await tester.tap(flat);
       await tester.pumpAndSettle();
-      await tester.enterText(phone, '+91 98765 43210');
-      tester.testTextInput.hide();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Register and notify'));
+      await tester.tap(find.text('Send for Approval'));
 
       expect(submitted?.brand.label, 'India Post');
       expect(submitted?.category, DeliveryCategory.document);
       expect(submitted?.flat, 'A-101');
       expect(submitted?.agentName, 'Sima Roy');
-      expect(submitted?.agentMobile, '+919876543210');
+      expect(submitted?.agentMobile, '9876543210');
       expect(tester.takeException(), isNull);
     },
   );

@@ -27,13 +27,11 @@ class PhoneLookup extends ChangeNotifier {
 
   bool get enabled => _lookup != null;
 
-  /// Starts a lookup for [raw] when it is a new, valid number. Returns the
-  /// person (found or not) once known, or null when nothing was looked up or
-  /// the answer is stale.
-  Future<ReturningPerson?> check(String raw) async {
+  /// Starts a lookup for [raw] when it is a new, valid number.
+  Future<void> check(String raw) async {
     final lookup = _lookup;
     final number = raw.trim();
-    if (lookup == null) return null;
+    if (lookup == null) return;
     if (!IndianMobile.isValid(number)) {
       if (_checked != null || state != LookupState.idle) {
         _checked = null;
@@ -42,9 +40,9 @@ class PhoneLookup extends ChangeNotifier {
         _token++;
         notifyListeners();
       }
-      return null;
+      return;
     }
-    if (number == _checked) return null;
+    if (number == _checked) return;
     _checked = number;
     final token = ++_token;
     state = LookupState.checking;
@@ -52,18 +50,42 @@ class PhoneLookup extends ChangeNotifier {
     notifyListeners();
     try {
       final result = await lookup(number);
-      if (token != _token) return null;
-      person = result;
+      if (token != _token) return;
+      person = result.found ? result : null;
       state = result.found ? LookupState.returning : LookupState.isNew;
       notifyListeners();
-      return result;
     } catch (_) {
-      if (token != _token) return null;
+      if (token != _token) return;
       state = LookupState.failed;
       notifyListeners();
-      return null;
     }
   }
+
+  @override
+  void dispose() {
+    _token++;
+    super.dispose();
+  }
+}
+
+/// Matches a saved destination against the current society layout.
+/// A stable ID also works when a Super Admin renamed the unit.
+(String, String)? findGateProperty({
+  required String? flatId,
+  required String? flatLabel,
+  required Map<String, String> flatIds,
+  required Map<String, List<String>> flatsByTower,
+}) {
+  final useId = flatId != null && flatIds.isNotEmpty;
+  (String, String)? match;
+  for (final tower in flatsByTower.entries) {
+    for (final label in tower.value) {
+      if (useId ? flatIds[label] != flatId : label != flatLabel) continue;
+      if (match != null) return null;
+      match = (tower.key, label);
+    }
+  }
+  return match;
 }
 
 /// One line under the phone field: checking, returning (with the last visit)

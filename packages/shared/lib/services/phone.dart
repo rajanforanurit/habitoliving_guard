@@ -11,8 +11,23 @@ class IndianMobile {
   static final RegExp _pattern = RegExp(r'^[6-9]\d{9}$');
   static final RegExp _digits = RegExp(r'^\d+$');
 
-  /// Blocks letters, spaces, "+" and symbols, and stops at 10 digits.
+  /// Accepts a complete stored number with an India prefix on paste.
+  /// Manual entry still accepts at most ten digits.
   static List<TextInputFormatter> get inputFormatters => [
+    TextInputFormatter.withFunction((oldValue, newValue) {
+      final raw = newValue.text.trim().replaceAll(RegExp(r'[\s\-()]'), '');
+      final match = RegExp(r'^(?:\+?91|0)([6-9]\d{9})$').firstMatch(raw);
+      if (match != null) {
+        final number = match.group(1)!;
+        return TextEditingValue(
+          text: number,
+          selection: TextSelection.collapsed(offset: number.length),
+        );
+      }
+      // Refuse an overlong unknown number instead of looking up its prefix.
+      if (raw.replaceAll(RegExp(r'\D'), '').length > 10) return oldValue;
+      return newValue;
+    }),
     FilteringTextInputFormatter.digitsOnly,
     LengthLimitingTextInputFormatter(10),
   ];
@@ -32,7 +47,9 @@ class IndianMobile {
       return hindi ? 'ठीक 10 अंक दर्ज करें' : 'Enter exactly 10 digits';
     }
     if (!_pattern.hasMatch(v)) {
-      return hindi ? 'मान्य मोबाइल नंबर दर्ज करें' : 'Enter a valid mobile number';
+      return hindi
+          ? 'मान्य मोबाइल नंबर दर्ज करें'
+          : 'Enter a valid mobile number';
     }
     return null;
   }

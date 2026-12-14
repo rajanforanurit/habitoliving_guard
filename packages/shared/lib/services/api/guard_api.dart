@@ -118,6 +118,8 @@ class GuardApi {
       company: asStringOrNull(m['company']),
       vehicleNumber: asStringOrNull(m['vehicleNumber']),
       photoFileId: asStringOrNull(m['photoFileId']),
+      flatId: asStringOrNull(m['flatId']),
+      flatLabel: asStringOrNull(m['flatLabel']),
       lastVisitAt: asDateOrNull(m['lastVisitAt']),
       visits: asIntOrNull(m['visits']) ?? 0,
     );
@@ -139,6 +141,8 @@ class GuardApi {
       company: asStringOrNull(m['company']),
       vehicleNumber: asStringOrNull(m['vehicleNumber']),
       photoFileId: asStringOrNull(m['photoFileId']),
+      flatId: asStringOrNull(m['flatId']),
+      flatLabel: asStringOrNull(m['flatLabel']),
       lastVisitAt: asDateOrNull(m['lastVisitAt']),
       visits: asIntOrNull(m['visits']) ?? 0,
     );
@@ -485,6 +489,8 @@ class ReturningPerson {
     this.company,
     this.vehicleNumber,
     this.photoFileId,
+    this.flatId,
+    this.flatLabel,
     this.lastVisitAt,
     this.visits = 0,
   });
@@ -504,6 +510,8 @@ class ReturningPerson {
   final String? company;
   final String? vehicleNumber;
   final String? photoFileId;
+  final String? flatId;
+  final String? flatLabel;
   final DateTime? lastVisitAt;
   final int visits;
 }
