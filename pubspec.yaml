@@ -29,6 +29,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
 
 
 dependency_overrides:
@@ -59,3 +60,16 @@ flutter:
       fonts:
         - asset: assets/fonts/PlusJakartaSans-Variable.ttf
           weight: 400
+
+# App launcher icon (run: dart run flutter_launcher_icons)
+flutter_launcher_icons:
+  image_path: "assets/images/Habito Living Guard Icon.png"
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  min_sdk_android: 21
+  # Adaptive icon for Android 8+: white to match the icon's background,
+  # so circle/squircle masks blend cleanly.
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/Habito Living Guard Icon.png"
+  adaptive_icon_foreground_inset: 16

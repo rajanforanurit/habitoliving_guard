@@ -70,7 +70,7 @@ class _DomesticHelpScreenState extends State<DomesticHelpScreen> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           ListRow(
-            title: 'Daily Help attendance',
+            title: 'Daily Help',
             icon: Icons.fact_check_outlined,
             showChevron: true,
             onTap: () => Navigator.of(context).push<void>(

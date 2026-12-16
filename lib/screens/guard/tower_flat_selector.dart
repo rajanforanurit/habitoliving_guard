@@ -164,10 +164,9 @@ class GateHeader extends StatelessWidget {
           ),
         ),
       ),
-      const SizedBox(width: 6),
-      ...actions,
-      if (actions.isNotEmpty) const SizedBox(width: 4),
-      GateLanguageButton(notifier: language),
+      // The language toggle lives only on the gate home screen; inner screens
+      // follow whatever the guard chose there.
+      if (actions.isNotEmpty) ...[const SizedBox(width: 6), ...actions],
     ],
   );
 }
@@ -515,6 +514,183 @@ class _TowerFlatSelectorState extends State<TowerFlatSelector> {
               ValueKey(tower),
             ),
         ],
+      );
+    },
+  );
+}
+
+/// Picks one property (flat, villa or house) from a dropdown.
+///
+/// Societies can have hundreds of units, so instead of laying every unit out
+/// as a tile this shows a single field. Tapping it opens a scrollable menu;
+/// typing filters it, so "101" finds the flat without scrolling.
+class PropertyDropdown extends StatefulWidget {
+  const PropertyDropdown({
+    super.key,
+    required this.flatsByTower,
+    required this.onSelectionChanged,
+    this.language,
+  });
+
+  final Map<String, List<String>> flatsByTower;
+  final void Function(String? tower, String? flat) onSelectionChanged;
+  final ValueNotifier<bool>? language;
+
+  @override
+  State<PropertyDropdown> createState() => _PropertyDropdownState();
+}
+
+class _PropertyDropdownState extends State<PropertyDropdown> {
+  final _text = TextEditingController();
+  (String, String)? _selected;
+  String? _selectedLabel;
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_onTextChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant PropertyDropdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final selected = _selected;
+    if (selected != null &&
+        !(widget.flatsByTower[selected.$1]?.contains(selected.$2) ?? false)) {
+      // The picked unit is gone from the layout. This runs during the parent's
+      // build, so tell the parent after the frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _selected != selected) return;
+        _clear();
+        _text.clear();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.removeListener(_onTextChanged);
+    _text.dispose();
+    super.dispose();
+  }
+
+  /// Editing the text after a pick un-picks it, so the form never sends a
+  /// property the field no longer shows.
+  void _onTextChanged() {
+    if (_selected != null && _text.text != _selectedLabel) _clear();
+  }
+
+  void _clear() {
+    _selected = null;
+    _selectedLabel = null;
+    widget.onSelectionChanged(null, null);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: widget.language ?? gateIsHindi,
+    builder: (context, hindi, _) {
+      final towers = widget.flatsByTower;
+      if (towers.values.every((flats) => flats.isEmpty)) {
+        return Text(
+          gateText(
+            hindi,
+            'No properties available',
+            'कोई प्रॉपर्टी उपलब्ध नहीं है',
+          ),
+        );
+      }
+      String towerLabel(String value) => hindi && value.startsWith('Tower ')
+          ? 'टावर ${value.substring(6)}'
+          : value;
+      // With one tower (or a villa/house society) the unit name says it all;
+      // with several, the tower goes in front so the menu groups by tower.
+      String entryLabel(String tower, String flat) =>
+          towers.length == 1 ? flat : '${towerLabel(tower)} · $flat';
+
+      final entryStyle = ButtonStyle(
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        ),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+        textStyle: WidgetStatePropertyAll(
+          TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w500,
+            color: GateStyle.ink,
+          ),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+      final entries = [
+        for (final MapEntry(key: tower, value: flats) in towers.entries)
+          for (final flat in flats)
+            DropdownMenuEntry<(String, String)>(
+              value: (tower, flat),
+              label: entryLabel(tower, flat),
+              style: entryStyle,
+            ),
+      ];
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          // A compact field about 40% of the screen wide; the open menu takes
+          // the same width, so it no longer spans the screen edge to edge.
+          final screen = MediaQuery.sizeOf(context).width;
+          // Never narrower than 168 so labels like "Tower A · 101" fit.
+          final width = math.min(
+            constraints.maxWidth,
+            math.max(168.0, screen * 0.4),
+          );
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: DropdownMenu<(String, String)>(
+              controller: _text,
+              width: width,
+              menuHeight: 280,
+              enableFilter: true,
+              enableSearch: true,
+              requestFocusOnTap: true,
+              hintText: gateText(hindi, 'Select', 'चुनें'),
+              textStyle: TextStyle(
+                color: GateStyle.ink,
+                fontSize: 14.5,
+                fontWeight: FontWeight.w500,
+              ),
+              inputDecorationTheme: InputDecorationTheme(
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+              ),
+              menuStyle: MenuStyle(
+                elevation: const WidgetStatePropertyAll(4),
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                ),
+                shape: WidgetStatePropertyAll(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              dropdownMenuEntries: entries,
+              onSelected: (value) {
+                if (value == null) return;
+                _selected = value;
+                _selectedLabel = entryLabel(value.$1, value.$2);
+                FocusScope.of(context).unfocus();
+                widget.onSelectionChanged(value.$1, value.$2);
+              },
+            ),
+          );
+        },
       );
     },
   );

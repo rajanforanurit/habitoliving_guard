@@ -275,7 +275,7 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(5, 6, 16, 5),
                 child: GateHeader(
-                  title: t('Register a Visitor', 'आगंतुक दर्ज करें'),
+                  title: t('Visitor', 'आगंतुक'),
                   language: notifier,
                   onBack: widget.onBack,
                 ),
@@ -352,12 +352,20 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                       Icons.sell_rounded,
                       t('Purpose of Visit', 'आने का कारण'),
                     ),
-                    Wrap(
-                      spacing: 5,
-                      runSpacing: 6,
+                    // All four purposes in one row: equal widths, never wrapping.
+                    Row(
                       children: [
                         for (final purpose in VisitorPurpose.values)
-                          _purposeChip(purpose, hindi),
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: purpose == VisitorPurpose.values.last
+                                    ? 0
+                                    : 5,
+                              ),
+                              child: _purposeChip(purpose, hindi),
+                            ),
+                          ),
                       ],
                     ),
                     Divider(color: GateStyle.line, height: 27),
@@ -369,16 +377,13 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
                     ),
                     _photoCard(hindi),
                     Divider(color: GateStyle.line, height: 28),
-                    // 5. Related property.
+                    // 5. Property (a dropdown: societies can have many units).
                     GateSection(
                       Icons.apartment_rounded,
-                      t(
-                        'Related Property (House / Flat / Villa)',
-                        'किस घर / फ़्लैट / विला में जाना है',
-                      ),
+                      t('Property (Flat/Villa)', 'प्रॉपर्टी (फ़्लैट/विला)'),
                       suffix: required,
                     ),
-                    TowerFlatSelector(
+                    PropertyDropdown(
                       flatsByTower: widget.flatsByTower,
                       language: notifier,
                       onSelectionChanged: (tower, flat) => setState(() {
@@ -435,26 +440,33 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
         _purpose = purpose;
         _purposeAutoFilled = false;
       }),
+      // About 10% smaller than before (icon 15.6 → 14, text 11.5 → 10.4,
+      // height 45 → 41) so four fit across a phone. FittedBox shrinks a long
+      // label a little further on very narrow screens instead of wrapping.
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 45),
+        constraints: const BoxConstraints(minHeight: 41),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(purpose.icon, color: color, size: 15.6),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  gateText(hindi, purpose.english, purpose.hindi),
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(purpose.icon, color: color, size: 14),
+                  const SizedBox(width: 3),
+                  Text(
+                    gateText(hindi, purpose.english, purpose.hindi),
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 10.4,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

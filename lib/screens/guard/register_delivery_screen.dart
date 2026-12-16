@@ -19,7 +19,10 @@ enum DeliveryCategory {
   final IconData icon;
 }
 
+/// The delivery partners shown at the gate: 12 tiles, 4 per row, so the
+/// guard picks one without scrolling. Rarely seen couriers go under Other.
 enum DeliveryBrand {
+  // Row 1: quick commerce and food.
   blinkit(
     'Blinkit',
     'blinkit',
@@ -30,6 +33,7 @@ enum DeliveryBrand {
   zepto('Zepto', 'zepto', 0xFF3B006A, 0xFFFFFFFF, DeliveryCategory.grocery),
   swiggy('Swiggy', 'Swiggy', 0xFFFC8019, 0xFF201005, DeliveryCategory.food),
   zomato('Zomato', 'zomato', 0xFFE23744, 0xFF1D0A0B, DeliveryCategory.food),
+  // Row 2: online shopping.
   amazon('Amazon', 'amazon', 0xFF131921, 0xFFFFFFFF, DeliveryCategory.parcel),
   flipkart(
     'Flipkart',
@@ -38,22 +42,9 @@ enum DeliveryBrand {
     0xFF101E36,
     DeliveryCategory.parcel,
   ),
-  bigBasket(
-    'BigBasket',
-    'bigbasket',
-    0xFF84C225,
-    0xFF15210B,
-    DeliveryCategory.grocery,
-  ),
   myntra('Myntra', 'M', 0xFFFDE4EA, 0xFF1A241E, DeliveryCategory.parcel),
-  other('Other', '+', 0xFFEFECE6, 0xFF1A241E, DeliveryCategory.other),
-  delhivery(
-    'Delhivery',
-    'Delhivery',
-    0xFF222222,
-    0xFFFFFFFF,
-    DeliveryCategory.parcel,
-  ),
+  meesho('Meesho', 'meesho', 0xFFF43397, 0xFF2A0618, DeliveryCategory.parcel),
+  // Row 3: couriers and post, then Other.
   blueDart(
     'Blue Dart',
     'Blue Dart',
@@ -62,21 +53,6 @@ enum DeliveryBrand {
     DeliveryCategory.parcel,
   ),
   dtdc('DTDC', 'DTDC', 0xFF1B365D, 0xFFFFFFFF, DeliveryCategory.parcel),
-  eKart('Ekart', 'Ekart', 0xFFE1ECFE, 0xFF124079, DeliveryCategory.parcel),
-  xpressbees(
-    'Xpressbees',
-    'Xpressbees',
-    0xFFFFE8E3,
-    0xFF822623,
-    DeliveryCategory.parcel,
-  ),
-  ecomExpress(
-    'Ecom Express',
-    'Ecom',
-    0xFFE5F2EB,
-    0xFF145338,
-    DeliveryCategory.parcel,
-  ),
   indiaPost(
     'India Post',
     'Post',
@@ -84,23 +60,7 @@ enum DeliveryBrand {
     0xFFFFFFFF,
     DeliveryCategory.document,
   ),
-  dhl('DHL', 'DHL', 0xFFFFCC00, 0xFF8A001D, DeliveryCategory.parcel),
-  fedEx('FedEx', 'FedEx', 0xFF4D148C, 0xFFFFFFFF, DeliveryCategory.parcel),
-  shadowfax(
-    'Shadowfax',
-    'Shadowfax',
-    0xFFEDE5FA,
-    0xFF401E62,
-    DeliveryCategory.parcel,
-  ),
-  porter('Porter', 'Porter', 0xFF164AD6, 0xFFFFFFFF, DeliveryCategory.parcel),
-  shiprocket(
-    'Shiprocket',
-    'Shiprocket',
-    0xFFF0E9FB,
-    0xFF44247C,
-    DeliveryCategory.parcel,
-  );
+  other('Other', '+', 0xFFEFECE6, 0xFF1A241E, DeliveryCategory.other);
 
   const DeliveryBrand(
     this.label,
@@ -214,7 +174,6 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
   String? _savedPhotoId;
   bool _capturing = false;
   String? _photoError;
-  final _brandsScroll = ScrollController();
   String? _tower;
   String? _flat;
   DeliveryBrand? _brand;
@@ -237,7 +196,6 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
     _agentName.dispose();
     _agentMobile.dispose();
     _vehicle.dispose();
-    _brandsScroll.dispose();
     super.dispose();
   }
 
@@ -433,45 +391,40 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
                       t('Purpose', 'उद्देश्य'),
                       suffix: required,
                     ),
-                    SizedBox(
-                      // Three rows and a glimpse of the next one.
-                      height: 196,
-                      child: Scrollbar(
-                        controller: _brandsScroll,
-                        thumbVisibility: true,
-                        child: GridView.builder(
-                          controller: _brandsScroll,
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 3,
-                                crossAxisSpacing: 8,
-                                mainAxisSpacing: 8,
-                                mainAxisExtent: 56,
-                              ),
-                          padding: EdgeInsets.zero,
-                          itemCount: DeliveryBrand.values.length,
-                          itemBuilder: (context, index) {
-                            final brand = DeliveryBrand.values[index];
-                            return _BrandBadge(
-                              brand: brand,
-                              label: brand == DeliveryBrand.other
-                                  ? t('Other', 'अन्य')
-                                  : brand.label,
-                              selected: _brand == brand,
-                              onTap: () {
-                                if (brand != DeliveryBrand.other) {
-                                  FocusScope.of(context).unfocus();
-                                }
-                                setState(() {
-                                  _category = brand.category;
-                                  _brand = brand;
-                                  _purposeAutoFilled = false;
-                                });
-                              },
-                            );
+                    // All 12 partners at once: 4 per row, 3 rows, no scrolling.
+                    GridView.builder(
+                      shrinkWrap: true,
+                      primary: false,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 4,
+                            crossAxisSpacing: 6,
+                            mainAxisSpacing: 6,
+                            mainAxisExtent: 54,
+                          ),
+                      padding: EdgeInsets.zero,
+                      itemCount: DeliveryBrand.values.length,
+                      itemBuilder: (context, index) {
+                        final brand = DeliveryBrand.values[index];
+                        return _BrandBadge(
+                          brand: brand,
+                          label: brand == DeliveryBrand.other
+                              ? t('Other', 'अन्य')
+                              : brand.label,
+                          selected: _brand == brand,
+                          onTap: () {
+                            if (brand != DeliveryBrand.other) {
+                              FocusScope.of(context).unfocus();
+                            }
+                            setState(() {
+                              _category = brand.category;
+                              _brand = brand;
+                              _purposeAutoFilled = false;
+                            });
                           },
-                        ),
-                      ),
+                        );
+                      },
                     ),
                     ClipRect(
                       child: AnimatedSize(
@@ -574,16 +527,13 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
                         Text(error, style: TextStyle(color: Tokens.danger)),
                     ],
                     Divider(color: GateStyle.line, height: 28),
-                    // 5. Related property.
+                    // 5. Property (a dropdown: societies can have many units).
                     GateSection(
                       Icons.home_rounded,
-                      t(
-                        'Related Property (House / Flat / Villa)',
-                        'किस घर / फ़्लैट / विला की डिलीवरी है',
-                      ),
+                      t('Property (Flat/Villa)', 'प्रॉपर्टी (फ़्लैट/विला)'),
                       suffix: required,
                     ),
-                    TowerFlatSelector(
+                    PropertyDropdown(
                       flatsByTower: widget.flatsByTower,
                       language: notifier,
                       onSelectionChanged: (tower, flat) => setState(() {
@@ -677,7 +627,9 @@ class _BrandBadge extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  static const _logoScale = 0.65;
+  // Tiles are 4 across, so logos are drawn a little smaller than the 3-across
+  // layout used (0.65).
+  static const _logoScale = 0.58;
 
   Widget _wordmark() {
     const heavy = TextStyle(
@@ -757,19 +709,6 @@ class _BrandBadge extends StatelessWidget {
           const Icon(Icons.shopping_bag, color: Color(0xFFFFE664), size: 23),
         ],
       ),
-      DeliveryBrand.bigBasket => Text.rich(
-        TextSpan(
-          text: 'big',
-          style: TextStyle(color: Color(0xFF9C1325)),
-          children: [
-            TextSpan(
-              text: 'basket',
-              style: TextStyle(color: GateStyle.ink),
-            ),
-          ],
-        ),
-        style: TextStyle(fontSize: 18.4, fontWeight: FontWeight.w600),
-      ),
       DeliveryBrand.myntra => const Text.rich(
         TextSpan(
           text: 'M',
@@ -779,6 +718,10 @@ class _BrandBadge extends StatelessWidget {
           ),
         ),
         style: TextStyle(fontSize: 35, fontWeight: FontWeight.w700, height: 1),
+      ),
+      DeliveryBrand.meesho => Text(
+        brand.mark,
+        style: heavy.copyWith(color: Colors.white),
       ),
       DeliveryBrand.other => Text(
         brand.mark,
@@ -812,7 +755,6 @@ class _BrandBadge extends StatelessWidget {
                     child: Center(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        // Company logos drawn about 35% smaller than before.
                         child: Transform.scale(
                           scale: _logoScale,
                           child: _wordmark(),

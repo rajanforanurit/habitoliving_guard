@@ -40,18 +40,14 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
     super.dispose();
   }
 
-  Future<void> _edit(bool hindi, [MaidProfile? maid]) async {
+  /// Opens the Daily Help editor for [maid]; reloads the list after a save.
+  Future<void> _edit(MaidProfile maid, bool hindi) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => MaidEditor(
-          api: _roster.api,
-          maid: maid,
-          propertiesOnly: maid != null,
-          hindi: hindi,
-        ),
+        builder: (_) => MaidEditor(api: _roster.api, maid: maid, hindi: hindi),
       ),
     );
-    if (mounted && saved == true) await _roster.reload();
+    if (saved == true && mounted) await _roster.reload();
   }
 
   @override
@@ -69,16 +65,11 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              // Guards only mark attendance. Adding Daily Help and changing
+              // their flats is for the society admin (admin app).
               child: GateHeader(
                 title: t('Daily Help', 'डेली हेल्प'),
                 language: gateIsHindi,
-                actions: [
-                  IconButton.filledTonal(
-                    tooltip: t('Add Daily Help', 'डेली हेल्प जोड़ें'),
-                    onPressed: () => _edit(hindi),
-                    icon: const Icon(Icons.add_rounded),
-                  ),
-                ],
               ),
             ),
             Padding(
@@ -162,7 +153,7 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
                               maid: maid,
                               today: roster!.today,
                               hindi: hindi,
-                              onEdit: () => _edit(hindi, maid),
+                              onEdit: () => _edit(maid, hindi),
                               onMark: (date) async {
                                 final alreadyMarked = await _roster.api
                                     .markAttendance(maid.id, Fmt.isoDay(date));
@@ -250,12 +241,9 @@ class _MaidCardState extends State<_MaidCard> {
     final recorded = _recorded[date];
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final details = [
-      if (maid.startTime != null && maid.endTime != null)
-        '${maid.startTime}–${maid.endTime}',
-      if (maid.properties.isNotEmpty)
-        maid.properties.map((property) => property.label).join(', '),
-    ];
+    // Compact card: photo, name and work type on the left; the calendar and
+    // edit actions on one line at the right. Picking a date shows the
+    // "Mark present" button underneath.
     return Card.outlined(
       margin: EdgeInsets.zero,
       color: colors.surface,
@@ -264,108 +252,69 @@ class _MaidCardState extends State<_MaidCard> {
         side: BorderSide(color: colors.outlineVariant),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
+        padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MaidAvatar(photoFileId: maid.photoFileId),
+                MaidAvatar(photoFileId: maid.photoFileId, size: 48),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          maid.name,
-                          style: text.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                          ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        maid.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
                         ),
-                        Text(
-                          maid.workType,
-                          style: text.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        maid.workType,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
                         ),
-                        if (maid.mobile != null)
-                          Text(
-                            Fmt.phone(maid.mobile),
-                            style: text.bodyMedium,
-                          ),
-                        // The chosen date sits in the details column, beside the
-                        // calendar button, so picking one adds no extra row.
-                        InkWell(
-                          onTap: _saving ? null : _selectDate,
-                          borderRadius: BorderRadius.circular(6),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Text(
-                              date == null
-                                  ? _t('Choose a date', 'तारीख चुनें')
-                                  : Fmt.dateFull(date),
-                              style: text.bodySmall?.copyWith(
-                                color: date == null
-                                    ? colors.onSurfaceVariant
-                                    : colors.primary,
-                                fontWeight: date == null
-                                    ? FontWeight.w400
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-                // Edit and calendar stacked in one narrow column.
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: _t('Edit properties', 'प्रॉपर्टी बदलें'),
-                      onPressed: _saving ? null : widget.onEdit,
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                    ),
-                    IconButton(
-                      tooltip: _t('Choose a date', 'तारीख चुनें'),
-                      onPressed: _saving ? null : _selectDate,
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        Icons.calendar_today_outlined,
-                        size: 19,
-                        color: date == null ? null : colors.primary,
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 16),
+                IconButton(
+                  tooltip: _t('Choose a date', 'तारीख चुनें'),
+                  onPressed: _saving ? null : _selectDate,
+                  icon: Icon(
+                    Icons.calendar_today_outlined,
+                    size: 21,
+                    color: date == null
+                        ? colors.onSurfaceVariant
+                        : colors.primary,
+                  ),
                 ),
-              ],
-            ),
-            if (details.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 6, 8, 0),
-                child: Text(
-                  details.join(' · '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall?.copyWith(
+                const SizedBox(width: 2),
+                IconButton(
+                  tooltip: _t('Edit', 'बदलें'),
+                  onPressed: _saving ? null : widget.onEdit,
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: 21,
                     color: colors.onSurfaceVariant,
                   ),
                 ),
-              ),
+              ],
+            ),
             if (recorded != null) ...[
-              const SizedBox(height: Tokens.space3),
+              const SizedBox(height: Tokens.space2),
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  recorded
-                      ? _t('Already marked', 'पहले से दर्ज')
-                      : _t('Present', 'उपस्थित'),
+                  '${recorded ? _t('Already marked', 'पहले से दर्ज') : _t('Present', 'उपस्थित')}'
+                  ' · ${Fmt.date(date)}',
                   style: text.labelLarge?.copyWith(color: Tokens.positive),
                 ),
               ),
@@ -388,7 +337,8 @@ class _MaidCardState extends State<_MaidCard> {
                 label: Text(
                   _saving
                       ? _t('Saving attendance…', 'उपस्थिति सहेज रहे हैं…')
-                      : _t('Mark present', 'उपस्थिति दर्ज करें'),
+                      : '${_t('Mark present', 'उपस्थिति दर्ज करें')} · '
+                            '${Fmt.date(date)}',
                 ),
               ),
             ],

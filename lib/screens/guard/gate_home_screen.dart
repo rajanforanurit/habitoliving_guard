@@ -98,7 +98,7 @@ class GateHomeScreen extends StatelessWidget {
               padding: EdgeInsets.zero,
               children: [
                 _Action(
-                  label: t('Register\nVisitor', 'आगंतुक\nदर्ज करें'),
+                  label: t('Visitor', 'आगंतुक'),
                   symbol: const Icon(Icons.directions_walk_rounded, size: 52),
                   onTap:
                       onRegisterVisitor ??
@@ -138,7 +138,7 @@ class GateHomeScreen extends StatelessWidget {
                       () => open(RegisterDeliveryScreen(language: notifier)),
                 ),
                 _Action(
-                  label: t('Daily Help\nAttendance', 'डेली हेल्प\nउपस्थिति'),
+                  label: t('Daily Help', 'डेली हेल्प'),
                   symbol: const Icon(Icons.cleaning_services_rounded, size: 44),
                   onTap:
                       onMaidAttendance ??
