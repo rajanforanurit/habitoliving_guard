@@ -10,7 +10,6 @@ class _MaidApi extends MaidsApi {
   _MaidApi() : super.guard(ApiClient.instance);
 
   final submitted = <(String, String)>[];
-  Map<String, List<String>>? propertyChanges;
 
   @override
   Future<MaidRoster> roster() async => MaidRoster(
@@ -30,20 +29,6 @@ class _MaidApi extends MaidsApi {
   Future<bool> markAttendance(String id, String date) async {
     submitted.add((id, date));
     return false;
-  }
-
-  @override
-  Future<List<MaidProperty>> properties() async => const [
-    MaidProperty('a', 'A-101'),
-    MaidProperty('b', 'B-201'),
-  ];
-
-  @override
-  Future<void> updateProperties(
-    String id,
-    Map<String, List<String>> changes,
-  ) async {
-    propertyChanges = changes;
   }
 }
 
@@ -69,53 +54,47 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Maid\nAttendance'));
+    await tester.tap(find.text('Daily Help'));
     await tester.pumpAndSettle();
 
     expect(find.text('Mina Sharma'), findsOneWidget);
     expect(find.text('Cleaning'), findsOneWidget);
-    expect(find.byTooltip('Add maid'), findsOneWidget);
-    expect(find.text('Mark present'), findsNothing);
+    expect(find.byTooltip('Add Daily Help'), findsNothing);
+    expect(find.textContaining('Mark present'), findsNothing);
 
-    await tester.tap(find.text('Choose a date'));
+    await tester.tap(find.byTooltip('Choose a date'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('8'));
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(api.submitted, isEmpty);
-    expect(find.widgetWithText(FilledButton, 'Mark present'), findsOneWidget);
-    await tester.tap(find.text('8 Nov 2026'));
+    expect(find.textContaining('Mark present · '), findsOneWidget);
+    await tester.tap(find.byTooltip('Choose a date'));
     await tester.pumpAndSettle();
     expect(find.byType(DatePickerDialog), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark present'));
+    await tester.tap(find.textContaining('Mark present'));
     await tester.pumpAndSettle();
 
     expect(api.submitted, [('maid-1', '2026-11-08')]);
-    expect(find.text('Present'), findsOneWidget);
+    expect(find.textContaining('Present · '), findsOneWidget);
   });
 
-  testWidgets('guard edits send only added and removed property IDs', (
+  testWidgets('guards search Daily Help without profile editing controls', (
     tester,
   ) async {
     final api = _MaidApi();
     await tester.pumpWidget(MaterialApp(home: MaidAttendanceScreen(api: api)));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Edit properties'));
+    expect(find.byTooltip('Edit'), findsNothing);
+    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    await tester.enterText(find.byType(TextField), 'absent');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Select properties'));
+    expect(find.text('No matching Daily Help'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'mina');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(CheckboxListTile, 'A-101'));
-    await tester.tap(find.widgetWithText(CheckboxListTile, 'B-201'));
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-
-    expect(api.propertyChanges, {
-      'addFlatIds': ['b'],
-      'removeFlatIds': ['a'],
-    });
+    expect(find.text('Mina Sharma'), findsOneWidget);
+    expect(api.submitted, isEmpty);
   });
 }

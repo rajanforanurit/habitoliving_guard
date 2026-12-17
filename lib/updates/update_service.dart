@@ -206,7 +206,7 @@ class UpdateService extends ChangeNotifier {
     } catch (e) {
       debugPrint('UpdateService: check failed: $e');
       _status = UpdateStatus.error;
-      _error = 'Could not check for updates: $e';
+      _error = 'Could not check for updates. Please try again later.';
       notifyListeners();
       return null;
     }
@@ -238,7 +238,7 @@ class UpdateService extends ChangeNotifier {
     } catch (e) {
       debugPrint('UpdateService: download failed: $e');
       _status = UpdateStatus.error;
-      _error = 'Download failed: $e';
+      _error = 'Download failed. Check your connection and try again.';
       notifyListeners();
       return false;
     }

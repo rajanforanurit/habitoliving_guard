@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
@@ -85,7 +86,7 @@ class _WaitingTabState extends State<WaitingTab> {
     try {
       await Future.wait([_visitors, _deliveries]);
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -161,7 +162,7 @@ class _WaitingTabState extends State<WaitingTab> {
       }
       _reload();
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -222,7 +223,7 @@ class _WaitingTabState extends State<WaitingTab> {
       showMessage(context, 'The resident has been asked again.');
       _reload();
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -346,7 +347,7 @@ class _ListPanel<T> extends StatelessWidget {
             return Padding(
               padding: EdgeInsets.all(Tokens.space4),
               child: Text(
-                '${snapshot.error}',
+                friendlyError(snapshot.error),
                 style: TextStyle(
                   fontFamily: Tokens.fontFamily,
                   fontSize: Tokens.typeSm,

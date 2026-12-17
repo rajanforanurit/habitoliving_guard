@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -206,7 +207,7 @@ class _DeliveryRowState extends State<_DeliveryRow> {
       showMessage(context, ok);
       widget.onAction();
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -162,7 +163,7 @@ class _GateHomeTabState extends State<GateHomeTab> {
     try {
       await _dashboard;
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -249,7 +250,7 @@ class _GateHomeTabState extends State<GateHomeTab> {
               return GateStatusMessage(
                 icon: Icons.error_rounded,
                 title: 'Could not load the gate',
-                message: '${snapshot.error}',
+                message: friendlyError(snapshot.error),
                 action: GateButton(
                   label: 'Try again',
                   icon: Icons.refresh_rounded,

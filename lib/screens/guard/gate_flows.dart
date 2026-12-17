@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
@@ -238,7 +239,7 @@ class _VisitorRegisterFlowState extends State<_VisitorRegisterFlow> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      showMessage(context, '$e', error: true);
+      showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -384,7 +385,7 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      showMessage(context, '$e', error: true);
+      showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -427,7 +428,7 @@ class _DeliveryFlowState extends State<_DeliveryFlow> {
 }
 
 String _directoryErrorText(Object? error) =>
-    error is StateError ? error.message : '$error';
+    error is StateError ? friendlyError(error.message) : friendlyError(error);
 
 // ----------------------------------------------------------------- verify
 
@@ -457,7 +458,7 @@ class _VerifyPassFlowState extends State<_VerifyPassFlow> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      showMessage(context, '$e', error: true);
+      showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -513,7 +514,7 @@ class _VisitorGateActionSheetState extends State<_VisitorGateActionSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      showMessage(context, '$e', error: true);
+      showMessage(context, friendlyError(e), error: true);
     }
   }
 

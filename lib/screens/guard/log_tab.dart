@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
@@ -58,7 +59,7 @@ class _LogTabState extends State<LogTab> {
     try {
       await Future.wait([_inside, _history, _expected, _today]);
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -333,7 +334,7 @@ class _VisitorsPanel extends StatelessWidget {
           if (snapshot.hasError) {
             return Padding(
               padding: const EdgeInsets.all(Tokens.space4),
-              child: ErrorState(compact: true, message: '${snapshot.error}'),
+              child: ErrorState(compact: true, message: friendlyError(snapshot.error)),
             );
           }
           final items = snapshot.data ?? const [];

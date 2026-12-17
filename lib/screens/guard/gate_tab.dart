@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
@@ -128,7 +129,7 @@ class _GateTabState extends State<GateTab> {
         _helpers,
       ]);
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -159,7 +160,7 @@ class _GateTabState extends State<GateTab> {
             return const LoadingPage();
           }
           if (dash.hasError) {
-            return ErrorState(message: '${dash.error}', onRetry: _pull);
+            return ErrorState(message: friendlyError(dash.error), onRetry: _pull);
           }
           final d = dash.data ?? GuardDashboard.empty;
           return ListView(
@@ -508,7 +509,7 @@ class _QueueCard<T> extends StatelessWidget {
                 return Padding(
                   padding: EdgeInsets.all(Tokens.space4),
                   child: Text(
-                    '${snapshot.error}',
+                    friendlyError(snapshot.error),
                     style: TextStyle(
                       fontFamily: Tokens.fontFamily,
                       fontSize: Tokens.typeSm,
@@ -703,7 +704,7 @@ class _VisitorActions extends StatelessWidget {
       showMessage(context, ok);
       await onChanged();
     } catch (e) {
-      if (context.mounted) showMessage(context, '$e', error: true);
+      if (context.mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -723,7 +724,7 @@ class _VisitorActions extends StatelessWidget {
       showMessage(context, 'Entry denied.');
       await onChanged();
     } catch (e) {
-      if (context.mounted) showMessage(context, '$e', error: true);
+      if (context.mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 }
@@ -849,7 +850,7 @@ class _HelpersList extends StatelessWidget {
             return Padding(
               padding: EdgeInsets.all(Tokens.space4),
               child: Text(
-                '${snapshot.error}',
+                friendlyError(snapshot.error),
                 style: TextStyle(
                   fontFamily: Tokens.fontFamily,
                   fontSize: Tokens.typeSm,

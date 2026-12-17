@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
@@ -70,7 +71,7 @@ class _AlertsTabState extends State<AlertsTab> {
     try {
       await Future.wait([_alerts, _dashboard]);
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 
@@ -231,7 +232,7 @@ class _AlertList extends StatelessWidget {
               horizontal: Tokens.space4,
               vertical: Tokens.space4,
             ),
-            child: ErrorState(compact: true, message: '${snapshot.error}'),
+            child: ErrorState(compact: true, message: friendlyError(snapshot.error)),
           );
         }
         final alerts = snapshot.data ?? const [];
@@ -283,7 +284,7 @@ class _AlertCardState extends State<_AlertCard> {
       showMessage(context, ok);
       await widget.onChanged();
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -468,7 +469,7 @@ class _TodayPanel extends StatelessWidget {
               horizontal: Tokens.space4,
               vertical: Tokens.space4,
             ),
-            child: ErrorState(compact: true, message: '${snapshot.error}'),
+            child: ErrorState(compact: true, message: friendlyError(snapshot.error)),
           );
         }
         final d = snapshot.data ?? GuardDashboard.empty;

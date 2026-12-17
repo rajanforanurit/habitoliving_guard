@@ -3,20 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:habitoliving_shared/models/json.dart';
-import 'package:habitoliving_shared/services/api_client.dart';
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:habitoliving_shared/services/app_services.dart';
 import 'package:habitoliving_shared/ui/icons.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
 import 'package:habitoliving_shared/ui/widgets/states.dart';
 
-String friendlyError(Object e) {
-  if (e is ApiException) return e.message;
-  final text = '$e';
-  if (text.contains('SocketException') || text.contains('ClientException')) {
-    return 'Cannot reach the server. Check your connection and try again.';
-  }
-  return text.replaceFirst(RegExp(r'^[A-Za-z]+Exception:\s*'), '');
-}
+export 'package:habitoliving_shared/services/errors.dart' show friendlyError;
 
 /// Loads one value and renders the standard four states: skeleton, content,
 /// empty and error with retry. Pull-to-refresh and [refreshOn] realtime events

@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:habitoliving_shared/models/society.dart';
 import 'package:habitoliving_shared/services/app_services.dart';
@@ -47,7 +48,7 @@ class _EmergencyEntryScreenState extends State<EmergencyEntryScreen> {
       showMessage(context, 'Emergency entry recorded.');
       Navigator.of(context).pop();
     } catch (error) {
-      if (mounted) showMessage(context, '$error', error: true);
+      if (mounted) showMessage(context, friendlyError(error), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -62,7 +63,7 @@ class _EmergencyEntryScreenState extends State<EmergencyEntryScreen> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return ErrorState(
-            message: '${snapshot.error}',
+            message: friendlyError(snapshot.error),
             onRetry: () {
               setState(() => _directory = GateDirectory.load());
             },

@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:habitoliving_shared/services/phone.dart';
 import 'package:habitoliving_shared/ui/tokens.dart';
@@ -200,7 +201,14 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
   }
 
   void _onLookup() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // A pasted replacement may skip the incomplete-number state. Clear
+    // the previous match immediately, even if the next lookup times out.
+    if (_lookup.state == LookupState.checking) {
+      _fill(null);
+    } else {
+      setState(() {});
+    }
   }
 
   String get _phone => _agentMobile.text.trim();
@@ -290,7 +298,7 @@ class _RegisterDeliveryScreenState extends State<RegisterDeliveryScreen> {
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _photoError = '$error');
+      if (mounted) setState(() => _photoError = friendlyError(error));
     } finally {
       if (mounted) setState(() => _capturing = false);
     }

@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
@@ -108,7 +109,7 @@ class _NotificationPreferencesScreenState
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = '$e';
+        _error = friendlyError(e);
         _loading = false;
       });
     }
@@ -130,7 +131,7 @@ class _NotificationPreferencesScreenState
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = '$e';
+        _error = friendlyError(e);
       });
     }
   }

@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -63,7 +64,7 @@ class _VerifyScreenState extends State<VerifyScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = '$e';
+        _error = friendlyError(e);
       });
       HapticFeedback.heavyImpact();
     }
@@ -77,7 +78,7 @@ class _VerifyScreenState extends State<VerifyScreen> {
       setState(() => _visitor = null);
       _code.clear();
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     }
   }
 

@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:habitoliving_shared/services/app_services.dart';
@@ -132,7 +133,7 @@ class SettingsScreen extends StatelessWidget {
                                 }
                               } catch (e) {
                                 if (context.mounted) {
-                                  showMessage(context, '$e', error: true);
+                                  showMessage(context, friendlyError(e), error: true);
                                 }
                               }
                             }

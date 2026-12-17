@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:habitoliving_shared/models/resident.dart';
@@ -186,7 +187,7 @@ class _LostFoundReportState extends State<_LostFoundReport> {
       showMessage(context, 'Item recorded.');
       Navigator.of(context).pop(_type);
     } catch (error) {
-      if (mounted) showMessage(context, '$error', error: true);
+      if (mounted) showMessage(context, friendlyError(error), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

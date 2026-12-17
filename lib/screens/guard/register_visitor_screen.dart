@@ -147,7 +147,14 @@ class _RegisterVisitorScreenState extends State<RegisterVisitorScreen> {
   }
 
   void _onLookup() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // A pasted replacement may skip the incomplete-number state. Clear
+    // the previous match immediately, even if the next lookup times out.
+    if (_lookup.state == LookupState.checking) {
+      _fill(null);
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _phoneChanged(String value) async {

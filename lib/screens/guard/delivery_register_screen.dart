@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -64,7 +65,7 @@ class _DeliveryRegisterScreenState extends State<DeliveryRegisterScreen> {
       if (!mounted) return;
       setState(() => _matches = found);
     } catch (e) {
-      if (mounted) showMessage(context, '$e', error: true);
+      if (mounted) showMessage(context, friendlyError(e), error: true);
     } finally {
       if (mounted) setState(() => _searching = false);
     }
@@ -99,7 +100,7 @@ class _DeliveryRegisterScreenState extends State<DeliveryRegisterScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = '$e';
+        _error = friendlyError(e);
       });
     }
   }

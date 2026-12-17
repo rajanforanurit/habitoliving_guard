@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:habitoliving_shared/models/maid.dart';
 import 'package:habitoliving_shared/services/api/maids_api.dart';
@@ -38,16 +39,6 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
   void dispose() {
     _roster.dispose();
     super.dispose();
-  }
-
-  /// Opens the Daily Help editor for [maid]; reloads the list after a save.
-  Future<void> _edit(MaidProfile maid, bool hindi) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => MaidEditor(api: _roster.api, maid: maid, hindi: hindi),
-      ),
-    );
-    if (saved == true && mounted) await _roster.reload();
   }
 
   @override
@@ -102,7 +93,7 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
                               'Could not load Daily Help',
                               'डेली हेल्प की सूची लोड नहीं हुई',
                             ),
-                            message: '$error',
+                            message: friendlyError(error),
                             action: TextButton(
                               onPressed: _roster.reload,
                               child: Text(t('Retry', 'फिर कोशिश करें')),
@@ -153,7 +144,6 @@ class _MaidAttendanceScreenState extends State<MaidAttendanceScreen> {
                               maid: maid,
                               today: roster!.today,
                               hindi: hindi,
-                              onEdit: () => _edit(maid, hindi),
                               onMark: (date) async {
                                 final alreadyMarked = await _roster.api
                                     .markAttendance(maid.id, Fmt.isoDay(date));
@@ -181,14 +171,12 @@ class _MaidCard extends StatefulWidget {
     required this.maid,
     required this.today,
     required this.hindi,
-    required this.onEdit,
     required this.onMark,
   });
 
   final MaidProfile maid;
   final DateTime today;
   final bool hindi;
-  final VoidCallback onEdit;
   final Future<bool> Function(DateTime) onMark;
 
   @override
@@ -228,7 +216,7 @@ class _MaidCardState extends State<_MaidCard> {
       final alreadyMarked = await widget.onMark(date);
       if (mounted) setState(() => _recorded[date] = alreadyMarked);
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) setState(() => _error = friendlyError(error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -241,9 +229,7 @@ class _MaidCardState extends State<_MaidCard> {
     final recorded = _recorded[date];
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // Compact card: photo, name and work type on the left; the calendar and
-    // edit actions on one line at the right. Picking a date shows the
-    // "Mark present" button underneath.
+    // Profile changes belong to the society admin. Guards only record attendance.
     return Card.outlined(
       margin: EdgeInsets.zero,
       color: colors.surface,
@@ -294,16 +280,6 @@ class _MaidCardState extends State<_MaidCard> {
                     color: date == null
                         ? colors.onSurfaceVariant
                         : colors.primary,
-                  ),
-                ),
-                const SizedBox(width: 2),
-                IconButton(
-                  tooltip: _t('Edit', 'बदलें'),
-                  onPressed: _saving ? null : widget.onEdit,
-                  icon: Icon(
-                    Icons.edit_outlined,
-                    size: 21,
-                    color: colors.onSurfaceVariant,
                   ),
                 ),
               ],

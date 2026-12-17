@@ -30,6 +30,8 @@ void main() {
   testWidgets('confirming a photo returns to the same visitor form', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     VisitorSubmission? submitted;
     final photo = MemoryImage(
       base64Decode(
@@ -62,17 +64,21 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('A-101'));
-    await tester.pump();
-    await tester.enterText(find.byType(TextField).first, 'Test Visitor');
+    await tester.enterText(find.byType(TextField).first, '9876543210');
+    await tester.enterText(find.byType(TextField).at(1), 'Test Visitor');
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownMenu<(String, String)>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A-101').hitTestable().last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Tap to Take Visitor Photo'));
     await tester.tap(find.text('Tap to Take Visitor Photo'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Use photo'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, 600));
     await tester.pumpAndSettle();
-    expect(find.text('Tower A  •  Flat A-101'), findsOneWidget);
+    expect(find.text('A-101'), findsWidgets);
     expect(find.text('Test Visitor'), findsOneWidget);
     expect(find.text('Tap to retake photo'), findsOneWidget);
     await tester.tap(find.text('Tap to retake photo'));

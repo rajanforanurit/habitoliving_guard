@@ -1,3 +1,4 @@
+import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:habitoliving_shared/models/admin.dart';
@@ -45,7 +46,7 @@ class _DomesticHelpScreenState extends State<DomesticHelpScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _helper = null);
-      showMessage(context, '$error', error: true);
+      showMessage(context, friendlyError(error), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -135,7 +136,7 @@ class _DomesticHelpScreenState extends State<DomesticHelpScreen> {
             future: _roster,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return ErrorState(compact: true, message: '${snapshot.error}');
+                return ErrorState(compact: true, message: friendlyError(snapshot.error));
               }
               final helpers = snapshot.data
                   ?.where((worker) => worker.rawType != 'MAID')
@@ -197,7 +198,7 @@ class _UnauthorizedHelperScreenState extends State<_UnauthorizedHelperScreen> {
       showMessage(context, 'Incident reported.');
       Navigator.of(context).pop();
     } catch (error) {
-      if (mounted) showMessage(context, '$error', error: true);
+      if (mounted) showMessage(context, friendlyError(error), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

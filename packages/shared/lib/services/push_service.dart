@@ -10,6 +10,7 @@ import 'app_services.dart';
 import 'auth_service.dart';
 import 'calls/call_background.dart';
 import 'calls/native_call_ui.dart';
+import 'notification_presentation.dart';
 
 /// What to do when a notification is tapped.
 ///
@@ -81,7 +82,9 @@ class PushService extends ChangeNotifier {
           await Firebase.initializeApp(options: options);
         } catch (e) {
           if (fallbackOptions == null) rethrow;
-          debugPrint('Firebase native config not usable ($e); using firebase_options.dart');
+          debugPrint(
+            'Firebase native config not usable ($e); using firebase_options.dart',
+          );
           await Firebase.initializeApp(options: fallbackOptions);
         }
       }
@@ -142,6 +145,14 @@ class PushService extends ChangeNotifier {
         importance: Importance.max,
       );
 
+  static const AndroidNotificationChannel _visitorChannel =
+      AndroidNotificationChannel(
+        'habito_visitor',
+        'Visitors and deliveries',
+        description: 'Gate arrivals and delivery updates.',
+        importance: Importance.high,
+      );
+
   static const AndroidNotificationChannel _paymentChannel =
       AndroidNotificationChannel(
         'habito_payments',
@@ -161,19 +172,17 @@ class PushService extends ChangeNotifier {
   /// Incoming in-app calls. Must match CALL_CHANNEL in the backend's
   /// call.service.ts. Uses the phone's ringtone; Android fixes a channel's sound
   /// when the channel is first created, hence the versioned id.
-  static const AndroidNotificationChannel _callChannel =
-      AndroidNotificationChannel(
-        'habito_calls_v1',
-        'Incoming calls',
-        description:
-            'Rings when a resident, guard or society admin calls you in the app.',
-        importance: Importance.max,
-        playSound: true,
-        enableVibration: true,
-        sound: UriAndroidNotificationSound(
-          'content://settings/system/ringtone',
-        ),
-      );
+  static const AndroidNotificationChannel
+  _callChannel = AndroidNotificationChannel(
+    'habito_calls_v1',
+    'Incoming calls',
+    description:
+        'Rings when a resident, guard or society admin calls you in the app.',
+    importance: Importance.max,
+    playSound: true,
+    enableVibration: true,
+    sound: UriAndroidNotificationSound('content://settings/system/ringtone'),
+  );
 
   /// Set by CallService: takes incoming-call pushes (tap or foreground) and
   /// returns true when it handled them.
@@ -214,13 +223,12 @@ class PushService extends ChangeNotifier {
 
     await _initLocalNotifications();
     await _registerListeners(messaging);
-    NativeCallUi.instance.onVoipTokenChanged = () => unawaited(_syncVoipToken());
+    NativeCallUi.instance.onVoipTokenChanged = () =>
+        unawaited(_syncVoipToken());
   }
 
   Future<void> _initLocalNotifications() async {
-    const androidSettings = AndroidInitializationSettings(
-      '@mipmap/ic_launcher',
-    );
+    const androidSettings = AndroidInitializationSettings('ic_notification');
     const darwinSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
@@ -236,7 +244,7 @@ class PushService extends ChangeNotifier {
       onDidReceiveNotificationResponse: (response) {
         final payload = response.payload;
         if (payload == null || payload.isEmpty) return;
-        _handleTap(_decode(payload));
+        _handleTap(decodeNotification(payload));
       },
     );
 
@@ -247,6 +255,7 @@ class PushService extends ChangeNotifier {
     await android?.createNotificationChannel(_generalChannel);
     await android?.createNotificationChannel(_emergencyChannel);
     await android?.createNotificationChannel(_callChannel);
+    await android?.createNotificationChannel(_visitorChannel);
     await android?.createNotificationChannel(_paymentChannel);
     await android?.createNotificationChannel(_chatChannel);
   }
@@ -289,12 +298,7 @@ class PushService extends ChangeNotifier {
         (data['title'] as String?) ??
         'Habito Living';
     final body = message.notification?.body ?? (data['body'] as String?) ?? '';
-    await _showLocal(
-      title: title,
-      body: body,
-      data: data,
-      channel: _channelFor(data['kind'] as String?),
-    );
+    await _showLocal(title: title, body: body, data: data);
   }
 
   /// Requests permission and returns the token.
@@ -412,17 +416,22 @@ class PushService extends ChangeNotifier {
     required String title,
     required String body,
     required Map<String, dynamic> data,
-    AndroidNotificationChannel? channel,
   }) async {
-    final selected = channel ?? _channelFor(data['kind'] as String?);
+    final topic = notificationTopic(data);
+    final selected = _channelFor(topic);
     final androidDetails = AndroidNotificationDetails(
       selected.id,
       selected.name,
       channelDescription: selected.description,
       importance: _importance(selected.importance),
       priority: _priority(selected.importance),
-      icon: '@mipmap/ic_launcher',
-      styleInformation: BigTextStyleInformation(body),
+      icon: 'ic_notification',
+      color: selected == _emergencyChannel
+          ? const Color(0xFFB42318)
+          : const Color(0xFF00695C),
+      subText: notificationLabel(topic),
+      visibility: NotificationVisibility.private,
+      styleInformation: BigTextStyleInformation(body, contentTitle: title),
     );
     const darwinDetails = DarwinNotificationDetails(
       presentAlert: true,
@@ -435,7 +444,7 @@ class PushService extends ChangeNotifier {
       title,
       body,
       NotificationDetails(android: androidDetails, iOS: darwinDetails),
-      payload: _encode(data),
+      payload: encodeNotification(data),
     );
   }
 
@@ -447,9 +456,10 @@ class PushService extends ChangeNotifier {
     _ => Priority.defaultPriority,
   };
 
-  static AndroidNotificationChannel _channelFor(String? kind) {
-    return switch ((kind ?? '').toUpperCase()) {
+  static AndroidNotificationChannel _channelFor(String topic) {
+    return switch (topic) {
       'EMERGENCY' || 'PANIC' => _emergencyChannel,
+      'VISITOR' || 'DELIVERY' || 'GATE_PASS' => _visitorChannel,
       'PAYMENT' => _paymentChannel,
       'CHAT' => _chatChannel,
       _ => _generalChannel,
@@ -462,20 +472,5 @@ class PushService extends ChangeNotifier {
     final router = _router;
     if (router == null) return;
     router(data);
-  }
-
-  static String _encode(Map<String, dynamic> data) {
-    // Payload is a plain string for the tap handler; JSON keeps it structured.
-    return data.entries.map((e) => '${e.key}=${e.value}').join('&');
-  }
-
-  static Map<String, dynamic> _decode(String payload) {
-    final out = <String, dynamic>{};
-    for (final part in payload.split('&')) {
-      final idx = part.indexOf('=');
-      if (idx <= 0) continue;
-      out[part.substring(0, idx)] = part.substring(idx + 1);
-    }
-    return out;
   }
 }
