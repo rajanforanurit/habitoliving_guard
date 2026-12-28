@@ -28,6 +28,7 @@ class GateHomeScreen extends StatelessWidget {
     this.onRegisterVisitor,
     this.onVerifyPass,
     this.onDelivery,
+    this.onVoice,
     this.onMaidAttendance,
     this.onCall,
     this.onNotifications,
@@ -50,6 +51,7 @@ class GateHomeScreen extends StatelessWidget {
   final VoidCallback? onRegisterVisitor;
   final VoidCallback? onVerifyPass;
   final VoidCallback? onDelivery;
+  final VoidCallback? onVoice;
 
   /// Opens the attendance form from the gate action grid.
   final VoidCallback? onMaidAttendance;
@@ -87,6 +89,28 @@ class GateHomeScreen extends StatelessWidget {
               onProfile: onProfile,
             ),
             const SizedBox(height: 18),
+            if (onVoice != null) ...[
+              FilledButton.icon(
+                onPressed: onVoice,
+                style: FilledButton.styleFrom(
+                  backgroundColor: GateStyle.green,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(56),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                icon: const Icon(Icons.mic_rounded, size: 28),
+                label: Text(
+                  t('Voice assistant', 'बोलकर काम करें'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             GridView.count(
               crossAxisCount: 2,
               crossAxisSpacing: 10,

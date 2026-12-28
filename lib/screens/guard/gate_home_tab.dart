@@ -1,3 +1,5 @@
+import 'voice_assistant.dart';
+import 'domestic_help_screen.dart';
 import 'package:habitoliving_shared/services/errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -270,6 +272,43 @@ class _GateHomeTabState extends State<GateHomeTab> {
               onRegisterVisitor: _openVisitor,
               onVerifyPass: _openVerify,
               onDelivery: _openDelivery,
+              onVoice: () async {
+                final action = await showModalBottomSheet<String>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  isDismissible: false,
+                  enableDrag: false,
+                  builder: (_) => VoiceAssistant(
+                    hindi: gateIsHindi.value,
+                    onChanged: _changed,
+                  ),
+                );
+                if (!context.mounted) return;
+                switch (action) {
+                  case 'pass':
+                    await _openVerify();
+                  case 'visitor':
+                    await _openVisitor();
+                  case 'delivery':
+                    await _openDelivery();
+                  case 'help':
+                    await Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const DomesticHelpScreen(),
+                      ),
+                    );
+                  case 'attendance':
+                    await Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            MaidAttendanceScreen(onRecorded: _changed),
+                      ),
+                    );
+                }
+              },
               onMaidAttendance: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
                   builder: (_) => MaidAttendanceScreen(onRecorded: _changed),

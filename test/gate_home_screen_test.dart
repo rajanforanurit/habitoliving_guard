@@ -5,6 +5,29 @@ import 'package:habitoliving_shared/models/admin.dart';
 import 'package:habitolivingguard/screens/guard/gate_home_screen.dart';
 
 void main() {
+  testWidgets('voice button follows the gate language on a small phone', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final language = ValueNotifier(false);
+    addTearDown(language.dispose);
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GateHomeScreen(language: language, onVoice: () => opened++),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Voice assistant'));
+    language.value = true;
+    await tester.pump();
+    await tester.tap(find.text('बोलकर काम करें'));
+    expect(opened, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the gate page has no bottom navigation', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: GateHomeScreen())),
