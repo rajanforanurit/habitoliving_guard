@@ -20,8 +20,18 @@ import 'primitives.dart';
 /// back (to switch between in-app and native ringing, and to re-check for a
 /// ringing call).
 class IncomingCallOverlay extends StatefulWidget {
-  const IncomingCallOverlay({super.key, required this.child});
+  const IncomingCallOverlay({
+    super.key,
+    required this.child,
+    this.runCallSetup = true,
+  });
   final Widget child;
+
+  /// Whether to show the app's own call setup screen on first launch (and the
+  /// daily "Calls can't reach you" reminder). The guard app turns this off: it
+  /// asks with Android's own permission dialogs instead and keeps the switches
+  /// on its Profile page.
+  final bool runCallSetup;
 
   @override
   State<IncomingCallOverlay> createState() => _IncomingCallOverlayState();
@@ -77,7 +87,7 @@ class _IncomingCallOverlayState extends State<IncomingCallOverlay> {
   /// (notifications, microphone, full screen, battery, auto-start). Later
   /// launches: only a reminder when something essential was turned off.
   Future<void> _prepareForCalls() async {
-    if (!mounted) return;
+    if (!mounted || !widget.runCallSetup) return;
     await CallSetupFlow.runAfterSignIn(context);
   }
 

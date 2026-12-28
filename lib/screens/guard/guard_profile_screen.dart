@@ -9,6 +9,7 @@ import 'package:habitoliving_shared/ui/widgets/app_scaffold.dart';
 import 'package:habitoliving_shared/ui/widgets/authed_image.dart';
 import 'package:habitoliving_shared/ui/widgets/primitives.dart';
 import 'guard_more_tab.dart';
+import 'guard_permissions_section.dart';
 import '../profile_edit_screen.dart';
 import '../root_shell.dart';
 import '../settings_screen.dart';
@@ -78,6 +79,8 @@ class _GuardProfileScreenState extends State<GuardProfileScreen> {
           ),
           const SizedBox(height: Tokens.space6),
           const GuardMoreList(showSettings: false),
+          const SizedBox(height: Tokens.space6),
+          const GuardPermissionsSection(),
           const SizedBox(height: Tokens.space6),
           const SectionLabel('Account'),
           const SizedBox(height: Tokens.space2),

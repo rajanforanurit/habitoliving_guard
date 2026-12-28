@@ -27,7 +27,7 @@
     <!-- "Let app always run in background?" dialog from the call setup screen. Google Play
          allows it for apps whose core feature is real-time calling; if a review rejects it,
          delete this line: the setup screen then opens the battery settings list instead. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    
 
     <!-- Ongoing-call service of flutter_callkit_incoming (Android 14 foreground service types). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

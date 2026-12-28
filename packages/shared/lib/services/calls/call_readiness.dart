@@ -306,6 +306,55 @@ class CallReadiness {
     }
   }
 
+  /// The app's own page in the phone's Settings (App info), where every
+  /// permission can be switched off or back on.
+  Future<void> openAppSettingsPage() async {
+    try {
+      if (Platform.isAndroid) {
+        final opened = await _native.invokeMethod<bool>('openAppSettings');
+        if (opened == true) return;
+      }
+      await openAppSettings();
+    } catch (e) {
+      debugPrint('[call-setup] could not open app settings: $e');
+      try {
+        await openAppSettings();
+      } catch (_) {}
+    }
+  }
+
+  // ------------------------------------------------------------- camera
+
+  /// Camera (visitor photos, pass QR codes). Not needed for calls; here so the
+  /// apps can read and ask for it without depending on permission_handler.
+  Future<CallSetupStatus> cameraStatus() async {
+    if (!supported) return CallSetupStatus.ready;
+    try {
+      return _fromPermission(await Permission.camera.status);
+    } catch (e) {
+      debugPrint('[call-setup] camera check failed: $e');
+      return CallSetupStatus.needed;
+    }
+  }
+
+  /// Shows the system camera dialog, or the app's Settings page once Android
+  /// no longer shows it.
+  Future<CallSetupStatus> requestCamera() async {
+    if (!supported) return CallSetupStatus.ready;
+    final current = await cameraStatus();
+    if (current == CallSetupStatus.ready) return current;
+    if (current == CallSetupStatus.blocked) {
+      await openAppSettingsPage();
+      return current;
+    }
+    try {
+      return _fromPermission(await Permission.camera.request());
+    } catch (e) {
+      debugPrint('[call-setup] camera request failed: $e');
+      return cameraStatus();
+    }
+  }
+
   /// The person says they switched on auto-start (it cannot be read).
   Future<void> confirmAutostart(bool on) async {
     try {

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/guard_permissions.dart';
 import '../../services/notification_router.dart';
 import 'alerts_tab.dart';
 import '../calls/call_contacts_screen.dart';
@@ -50,6 +53,11 @@ class _GuardShellState extends State<GuardShell> {
       'call': (_) => const CallContactsScreen(),
       'calls': (_) => const CallContactsScreen(),
     });
+    // Fresh install: Android's own permission dialogs, one after another
+    // (no in-app setup screen). The switches live on the Profile page.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(GuardPermissions.instance.runAfterSignIn()),
+    );
   }
 
   @override
@@ -64,6 +72,8 @@ class _GuardShellState extends State<GuardShell> {
   @override
   Widget build(BuildContext context) {
     return IncomingCallOverlay(
+      // The shared call setup screen is replaced by GuardPermissions above.
+      runCallSetup: false,
       child: Scaffold(
         backgroundColor: GateStyle.background,
         body: GateHomeTab(refreshTick: _gateRefresh),
